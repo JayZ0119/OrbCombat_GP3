@@ -51,10 +51,12 @@ namespace OrbCombat
                 actors.Add(enemy.transform);
                 radii.Add(enemy.Movement.collisionRadius);
             }
-            if (orb.IsFlying && orb.Visual)
+            var orbActors = new Dictionary<Transform, OrbController>();
+            foreach (var flying in orb.FlyingOrbs())
             {
-                actors.Add(orb.Visual);
-                radii.Add(orb.Radius);
+                actors.Add(flying.Visual);
+                radii.Add(flying.Radius);
+                orbActors.Add(flying.Visual, flying);
             }
 
             Vector3[] displacements = new Vector3[actors.Count];
@@ -98,8 +100,8 @@ namespace OrbCombat
                     Vector3 kick = offset.normalized * sweepSpeed;
                     if (actors[j] == player.transform)
                         player.ApplyImpulse(kick);
-                    else if (orb.Visual && actors[j] == orb.Visual)
-                        orb.DeflectFromTable(offset.normalized);
+                    else if (orbActors.TryGetValue(actors[j], out var flying))
+                        flying.DeflectFromTable(offset.normalized);
                     else
                     {
                         var enemy = actors[j].GetComponent<EnemyBase>();

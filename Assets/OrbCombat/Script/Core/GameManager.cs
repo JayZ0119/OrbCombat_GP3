@@ -41,11 +41,12 @@ namespace OrbCombat
             }
             if (level.IsComplete)
             {
+                orb.StopRageEffects();
                 if (keyboard != null && keyboard.enterKey.wasPressedThisFrame)
                     level.TryLoadNextScene();
                 return;
             }
-            if (playerHealth.IsDead) return;
+            if (playerHealth.IsDead) { orb.StopRageEffects(); return; }
 
             player.ReadInput();
             if (player.HasMovementInput) BeginAction();

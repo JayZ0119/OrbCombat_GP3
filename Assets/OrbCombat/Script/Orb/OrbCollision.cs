@@ -55,6 +55,7 @@ namespace OrbCombat
 
                 if (struckEnemy)
                 {
+                    orb.RegisterRageHit();
                     Vector3 normal = CombatPhysics.Flat(visual.position - struckEnemy.transform.position).normalized;
                     if (normal.sqrMagnitude < 0.01f) normal = -direction;
                     float power = orb.Banked ? orb.BankKnockback : orb.DirectKnockback;
@@ -66,6 +67,7 @@ namespace OrbCombat
                 }
                 else if (nearest == wall)
                 {
+                    orb.RegisterRageHit();
                     Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     RotatingTable table = level.ActiveTable;
                     if (orb.Heavy && table && surface.collider == table.TableCollider)
