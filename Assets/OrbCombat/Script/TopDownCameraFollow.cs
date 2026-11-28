@@ -1,59 +1,94 @@
 
 using UnityEngine;
+using OrbCombat;
 
 public class TopDownCameraFollow : MonoBehaviour
 {
-    [Header("Target")]
+    [Header("Camera Follow")]
     public Transform target;
+    public LevelManager level;
 
-    [Header("Camera Settings")]
     public float height = 18f;
     public float smoothTime = 0.25f;
 
-    [Header("Subtle Camera Sway")]
+    [Header("Camera Sway")]
     public bool enableSway = true;
     public float swayAmount = 0.06f;
     public float swaySpeed = 5f;
     public float rotationSway = 0.3f;
 
+    [Header("Black Hole Camera Shake")]
+    public float shakeDuration = 0.15f;
+    public float shakeAmount = 0.12f;
+
+    private Vector3 followPosition;
     private Vector3 velocity;
     private Vector3 previousTargetPosition;
+
     private float swayWeight;
+    private float shakeRemaining;
 
-    void Start()
+    private void OnEnable()
     {
-        if (target == null) return;
+        if (!level) return;
 
-        transform.position = new Vector3(
+        foreach (var enemy in level.Enemies)
+        {
+            if (enemy)
+                enemy.EnteredBlackHole += OnEnemyEnteredBlackHole;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (!level) return;
+
+        foreach (var enemy in level.Enemies)
+        {
+            if (enemy)
+                enemy.EnteredBlackHole -= OnEnemyEnteredBlackHole;
+        }
+    }
+
+    private void Start()
+    {
+        if (!target) return;
+
+        followPosition = new Vector3(
             target.position.x,
             height,
             target.position.z
         );
 
+        transform.position = followPosition;
         transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
         previousTargetPosition = target.position;
     }
 
-    void LateUpdate()
+    private void LateUpdate()
     {
-        if (target == null) return;
+        if (!target) return;
 
-        Vector3 targetPosition = new Vector3(
+        Vector3 desiredPosition = new Vector3(
             target.position.x,
             height,
             target.position.z
         );
 
-        Vector3 smoothPosition = Vector3.SmoothDamp(
-            transform.position,
-            targetPosition,
+        followPosition = Vector3.SmoothDamp(
+            followPosition,
+            desiredPosition,
             ref velocity,
             smoothTime
         );
 
+        // Normal movement sway
         float movementSpeed =
-            Vector3.Distance(target.position, previousTargetPosition)
-            / Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector3.Distance(
+                target.position,
+                previousTargetPosition
+            ) / Mathf.Max(Time.deltaTime, 0.0001f);
 
         float desiredWeight = enableSway
             ? Mathf.Clamp01(movementSpeed / 5f)
@@ -74,7 +109,29 @@ public class TopDownCameraFollow : MonoBehaviour
                 * swayAmount * swayWeight
         );
 
-        transform.position = smoothPosition + swayOffset;
+        // Camera shake with gradual decay
+        Vector3 shakeOffset = Vector3.zero;
+
+        if (shakeRemaining > 0f)
+        {
+            float strength =
+                shakeRemaining / Mathf.Max(shakeDuration, 0.001f);
+
+            Vector2 randomOffset =
+                Random.insideUnitCircle * shakeAmount * strength;
+
+            shakeOffset = new Vector3(
+                randomOffset.x,
+                0f,
+                randomOffset.y
+            );
+
+            shakeRemaining =
+                Mathf.Max(0f, shakeRemaining - Time.deltaTime);
+        }
+
+        transform.position =
+            followPosition + swayOffset + shakeOffset;
 
         transform.rotation = Quaternion.Euler(
             90f,
@@ -83,5 +140,15 @@ public class TopDownCameraFollow : MonoBehaviour
         );
 
         previousTargetPosition = target.position;
+    }
+
+    private void OnEnemyEnteredBlackHole(EnemyBase enemy)
+    {
+        TriggerShake();
+    }
+
+    public void TriggerShake()
+    {
+        shakeRemaining = shakeDuration;
     }
 }
