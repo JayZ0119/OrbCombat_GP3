@@ -6,6 +6,8 @@ namespace OrbCombat
     public sealed class OrbCollision : MonoBehaviour
     {
         private OrbController orb;
+        public event System.Action WallBounced;
+        public event System.Action EnemyStruck;
         public void Bind(OrbController controller) => orb = controller;
 
         public void Tick(float dt)
@@ -63,6 +65,7 @@ namespace OrbCombat
                     orb.Direction = Vector3.Reflect(direction, normal);
                     visual.position += normal * 0.002f;
                     orb.Banked = false;
+                    EnemyStruck?.Invoke();
                 }
                 else if (nearest == wall)
                 {
@@ -76,6 +79,7 @@ namespace OrbCombat
                     orb.Direction = Vector3.Reflect(direction, normal);
                     visual.position += normal * 0.002f;
                     orb.Banked = true;
+                    WallBounced?.Invoke();
                 }
                 else
                 {

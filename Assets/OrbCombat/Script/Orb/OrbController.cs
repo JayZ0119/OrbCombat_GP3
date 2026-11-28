@@ -37,6 +37,7 @@ namespace OrbCombat
         public float Radius => CombatRound.OrbRadius;
         public float DirectKnockback => tuning.directKnockback;
         public float BankKnockback => tuning.bankKnockback;
+        public event System.Action ShotFired;
 
         private void Awake()
         {
@@ -85,6 +86,7 @@ namespace OrbCombat
                 orbVisual.position = CombatPhysics.At(player.transform.position, 0.7f);
                 Direction = player.Aim;
                 game.BeginAction();
+                ShotFired?.Invoke();
             }
             if (IsFlying && mouse.rightButton.wasPressedThisFrame) IsReturning = true;
         }
