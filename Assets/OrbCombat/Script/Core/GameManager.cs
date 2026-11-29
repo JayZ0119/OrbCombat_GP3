@@ -56,15 +56,16 @@ namespace OrbCombat
 
         private void FixedUpdate()
         {
-            if (!Started || playerHealth.IsDead || level.IsComplete) return;
+            if (!Started || playerHealth.IsDead) return;
             float dt = Time.fixedDeltaTime;
+            level.UpdateOfficeDoor(dt);
+            if (level.IsComplete) return;
 
             playerHealth.Tick(dt);
             orb.TickRecovery(dt);
             if (rotatingTable) rotatingTable.Tick(dt, level, player, orb);
             player.Tick(dt);
             Physics.SyncTransforms();
-            level.UpdateEncounter(player.transform.position);
 
             if (level.IsInBlackHole(player.transform.position))
             {
@@ -75,7 +76,7 @@ namespace OrbCombat
                 playerHealth.TryDamage(playerHazard.damage);
 
             foreach (var enemy in level.Enemies)
-                if (enemy && enemy.IsAlive && level.CanEnemyAct(enemy))
+                if (enemy && enemy.IsAlive)
                     enemy.Tick(dt, player, playerHealth, level);
 
             // Laser shots advance after enemies move, matching the old encounter order.

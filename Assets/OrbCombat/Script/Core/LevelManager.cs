@@ -18,13 +18,13 @@ namespace OrbCombat
         private ContactHazard[] contactHazards = new ContactHazard[0];
         public Collider reboundScreen;
 
-        [Header("HR / Open Office tutorial")]
-        [SerializeField] private EnemyBase tutorialEnemy;
-        [SerializeField] private EnemyBase delayedChaser;
+        [Header("HR / Open Office entrance")]
+        [SerializeField] private EnemyBase[] hrEnemies = new EnemyBase[0];
+        [SerializeField] private Transform officeDoor;
         [SerializeField] private Light officeDoorLight;
-        [SerializeField] private float officeEntranceX = -2f;
-        [SerializeField] private float southAisleZ = -3f;
-        private bool chaserReleased;
+        [SerializeField, Min(0.1f)] private float officeDoorLift = 2.4f;
+        [SerializeField, Min(0.1f)] private float officeDoorSpeed = 8f;
+        private Vector3 closedDoorPosition;
 
         private GameManager game;
         public EnemyBase[] Enemies => enemies;
@@ -46,13 +46,23 @@ namespace OrbCombat
         }
         public bool IsComplete => EnemyCount > 0 && Remaining == 0;
 
+        private bool HasClearedHR
+        {
+            get
+            {
+                foreach (var enemy in hrEnemies)
+                    if (enemy && enemy.IsAlive) return false;
+                return hrEnemies.Length > 0;
+            }
+        }
+
         public void Bind(GameManager gameManager)
         {
             game = gameManager;
             if (enemies == null) enemies = new EnemyBase[0];
             if (blackHoles == null) blackHoles = new BlackHole[0];
             RefreshContactHazards();
-            game.orb.ShotFired += ReleaseChaserAfterOfficeShot;
+            if (officeDoor) closedDoorPosition = officeDoor.localPosition;
             foreach (var enemy in enemies)
                 if (enemy && enemy.LaserAttack)
                     enemy.LaserAttack.Bind(gameManager, this, gameManager.player);
@@ -67,7 +77,7 @@ namespace OrbCombat
             foreach (var enemy in enemies)
                 if (enemy) enemy.ResetState();
             game.orb.ResetState();
-            chaserReleased = false;
+            if (officeDoor) officeDoor.localPosition = closedDoorPosition;
             if (officeDoorLight) officeDoorLight.enabled = false;
             Physics.SyncTransforms();
             game.ResetStartState();
@@ -80,20 +90,15 @@ namespace OrbCombat
             return false;
         }
 
-        public void UpdateEncounter(Vector3 playerPosition)
+        public void UpdateOfficeDoor(float dt)
         {
-            if (!tutorialEnemy) return;
-            if (officeDoorLight) officeDoorLight.enabled = !tutorialEnemy.IsAlive;
-            if (playerPosition.z < southAisleZ) ReleaseChaserAfterOfficeShot();
-        }
-
-        public bool CanEnemyAct(EnemyBase enemy) => enemy != delayedChaser || chaserReleased;
-
-        private void ReleaseChaserAfterOfficeShot()
-        {
-            if (delayedChaser && tutorialEnemy && !tutorialEnemy.IsAlive &&
-                game.player.transform.position.x > officeEntranceX)
-                chaserReleased = true;
+            if (!officeDoor || !HasClearedHR) return;
+            var openPosition = closedDoorPosition + Vector3.up * officeDoorLift;
+            if (officeDoor.localPosition == openPosition) return;
+            officeDoor.localPosition = Vector3.MoveTowards(
+                officeDoor.localPosition, openPosition, officeDoorSpeed * dt);
+            if (officeDoorLight) officeDoorLight.enabled = true;
+            Physics.SyncTransforms();
         }
 
         // Automatically discover hazards placed in this scene: no central Collider array to wire.
@@ -136,13 +141,13 @@ namespace OrbCombat
             string help = HasRotatingTable
                 ? "WASD move   /   Hold left to charge, release to throw   /   RMB recall\nHit either table end to spin it.   R restart"
                 : "WASD move   /   Left click throw   /   Right click recall   /   R restart\nBank shots off walls and desks. Push enemies into a CEO mouth.";
-            if (tutorialEnemy)
+            if (officeDoor)
             {
-                string objective = tutorialEnemy.IsAlive
-                    ? "HR: Line up a shot to push the employee into the CEO mouth."
-                    : game.player.transform.position.x <= officeEntranceX
+                string objective = !HasClearedHR
+                    ? "Clear HR to open the door to the Open Office."
+                    : game.player.transform.position.x <= officeDoor.position.x
                         ? "Follow the green light into the Open Office."
-                        : "Open Office: Bank a shot off the east wall toward the patrol.";
+                        : "Open Office: Use walls and hazards to clear the room.";
                 help = "WASD move   /   LMB throw   /   RMB recall   /   R restart\n" + objective;
             }
             GUI.Box(new Rect(12, Screen.height - 60, 430, 50), help);
