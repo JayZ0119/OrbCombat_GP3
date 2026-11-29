@@ -61,6 +61,7 @@ namespace OrbCombat
         public float Radius => CombatRound.OrbRadius;
         public float DirectKnockback => tuning.directKnockback;
         public float BankKnockback => tuning.bankKnockback;
+        public event System.Action ShotFired;
 
         private void Awake()
         {
@@ -131,6 +132,7 @@ namespace OrbCombat
                     nextShot = Time.time + burstInterval;
                 }
                 game.BeginAction();
+                ShotFired?.Invoke();
             }
             if (IsFlying && mouse.rightButton.wasPressedThisFrame) IsReturning = true;
         }

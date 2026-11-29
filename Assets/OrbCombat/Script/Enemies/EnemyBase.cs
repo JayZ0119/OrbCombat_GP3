@@ -22,6 +22,9 @@ namespace OrbCombat
         public EnemyLaserAttack LaserAttack { get; private set; }
         public Vector3 SpawnPosition => spawnPosition;
         public bool IsAlive => alive && gameObject.activeInHierarchy;
+        public event System.Action<EnemyBase> Died;
+        public event System.Action<EnemyBase> EnteredBlackHole;
+
 
         private void Awake()
         {
@@ -61,6 +64,7 @@ namespace OrbCombat
 
             if (level.IsInBlackHole(transform.position))
             {
+                EnteredBlackHole?.Invoke(this);
                 Die();
                 return;
             }
@@ -86,6 +90,7 @@ namespace OrbCombat
         {
             if (!alive) return;
             alive = false;
+            Died?.Invoke(this);
             gameObject.SetActive(false);
         }
     }
