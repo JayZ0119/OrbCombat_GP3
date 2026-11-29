@@ -64,6 +64,7 @@ namespace OrbCombat
             if (rotatingTable) rotatingTable.Tick(dt, level, player, orb);
             player.Tick(dt);
             Physics.SyncTransforms();
+            level.UpdateEncounter(player.transform.position);
 
             if (level.IsInBlackHole(player.transform.position))
             {
@@ -74,7 +75,7 @@ namespace OrbCombat
                 playerHealth.TryDamage(playerHazard.damage);
 
             foreach (var enemy in level.Enemies)
-                if (enemy && enemy.IsAlive)
+                if (enemy && enemy.IsAlive && level.CanEnemyAct(enemy))
                     enemy.Tick(dt, player, playerHealth, level);
 
             // Laser shots advance after enemies move, matching the old encounter order.

@@ -1918,11 +1918,9 @@ GameObject:
   - component: {fileID: 110082}
   - component: {fileID: 1582740353}
   - component: {fileID: 1582740352}
-  - component: {fileID: 1582740355}
-  - component: {fileID: 1582740354}
   - component: {fileID: 1582740356}
   m_Layer: 0
-  m_Name: HR Chaser
+  m_Name: HR Tutorial Enemy
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1937,7 +1935,7 @@ Transform:
   m_GameObject: {fileID: 110078}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4.85, y: 0.5, z: 8.21}
+  m_LocalPosition: {x: -7, y: 0.5, z: 5.4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2034,7 +2032,6 @@ GameObject:
   - component: {fileID: 110085}
   - component: {fileID: 110086}
   - component: {fileID: 110087}
-  - component: {fileID: 1367706123}
   - component: {fileID: 1367706122}
   - component: {fileID: 1367706121}
   - component: {fileID: 1367706120}
@@ -2055,7 +2052,7 @@ Transform:
   m_GameObject: {fileID: 110083}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.42, y: 0.5, z: 7.7}
+  m_LocalPosition: {x: 5, y: 0.5, z: -5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2153,11 +2150,8 @@ GameObject:
   - component: {fileID: 110091}
   - component: {fileID: 110092}
   - component: {fileID: 1188863892}
-  - component: {fileID: 1188863891}
   - component: {fileID: 1188863890}
   - component: {fileID: 1188863889}
-  - component: {fileID: 1188863893}
-  - component: {fileID: 1188863894}
   m_Layer: 0
   m_Name: Open Office Patrol
   m_TagString: Untagged
@@ -2174,7 +2168,7 @@ Transform:
   m_GameObject: {fileID: 110088}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 8.35, y: 0.5, z: -5.33}
+  m_LocalPosition: {x: 7.6, y: 0.5, z: 2.83}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2285,7 +2279,7 @@ Transform:
   m_GameObject: {fileID: 110093}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -8.06, y: 0, z: 5}
+  m_LocalPosition: {x: -4.8, y: 0, z: 5.4}
   m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2410,7 +2404,7 @@ Transform:
   m_GameObject: {fileID: 110098}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 10.3, y: 0, z: -6.2}
+  m_LocalPosition: {x: 3.98, y: 0, z: 3.29}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3925,6 +3919,11 @@ MonoBehaviour:
   - {fileID: 110130}
   - {fileID: 110132}
   reboundScreen: {fileID: 0}
+  tutorialEnemy: {fileID: 1582740352}
+  delayedChaser: {fileID: 1367706120}
+  officeDoorLight: {fileID: 901192}
+  officeEntranceX: -2
+  southAisleZ: -3
 --- !u!114 &901103
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6036,7 +6035,7 @@ GameObject:
   m_Component:
   - component: {fileID: 86861742}
   m_Layer: 0
-  m_Name: Lower patrol endpoint
+  m_Name: Office Patrol Endpoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6051,7 +6050,7 @@ Transform:
   m_GameObject: {fileID: 86861741}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5.31, y: 0, z: -6.43}
+  m_LocalPosition: {x: 8.65, y: 0, z: 3.25}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6537,7 +6536,7 @@ MonoBehaviour:
   collision: {fileID: 114434975}
   orbRenderer: {fileID: 110107}
   tuning:
-    directKnockback: 10
+    directKnockback: 6
     bankKnockback: 10
     recoverySeconds: 1.25
   chargeSeconds: 0.65
@@ -36399,23 +36398,6 @@ MonoBehaviour:
   maxHealth: 3
   hazardHitCooldown: 1.1
   enemyRenderer: {fileID: 0}
---- !u!114 &1188863891
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 110088}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7fb9bb74894e1c4bb82f335f5da215b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyMovement
-  collisionRadius: 0.5
-  impulseDrag: 3
-  bounceFactor: 0.88
-  bounceOffAllWalls: 0
-  mouthSafetyMargin: 0.2
 --- !u!114 &1188863892
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -36429,40 +36411,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyPatrol
   patrolEndpoint: {fileID: 86861742}
-  moveSpeed: 1.5
---- !u!114 &1188863893
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 110088}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee380058a952ce84baca4f191678a722, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyChase
-  startsChasing: 0
-  detectionRange: 7
-  moveSpeed: 0.5
---- !u!114 &1188863894
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 110088}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7fa3a64b8fcdfca46b639f85ba0e796a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OfficeCharacterMotion
-  body: {fileID: 1281440937}
-  leftLeg: {fileID: 1896429626}
-  rightLeg: {fileID: 1008272659}
-  leftArm: {fileID: 1619542299}
-  rightArm: {fileID: 957016273}
-  original: {fileID: 110092}
+  moveSpeed: 0.9
+  waitAtEndpoints: 2.25
 --- !u!1 &1191273920
 GameObject:
   m_ObjectHideFlags: 0
@@ -40404,7 +40354,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ee380058a952ce84baca4f191678a722, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyChase
-  startsChasing: 0
+  startsChasing: 1
   detectionRange: 7
   moveSpeed: 1.9
 --- !u!114 &1367706122
@@ -40424,20 +40374,6 @@ MonoBehaviour:
   bounceFactor: 0.88
   bounceOffAllWalls: 0
   mouthSafetyMargin: 0.2
---- !u!114 &1367706123
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 110083}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a2262fbf5d0a7f244bfcc4c92392b21a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyPatrol
-  patrolEndpoint: {fileID: 110134}
-  moveSpeed: 1.4
 --- !u!114 &1367706124
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -46714,35 +46650,6 @@ MonoBehaviour:
   bounceFactor: 0.88
   bounceOffAllWalls: 0
   mouthSafetyMargin: 0.2
---- !u!114 &1582740354
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 110078}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a2262fbf5d0a7f244bfcc4c92392b21a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyPatrol
-  patrolEndpoint: {fileID: 1671100010}
-  moveSpeed: 0.8
---- !u!114 &1582740355
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 110078}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee380058a952ce84baca4f191678a722, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.EnemyChase
-  startsChasing: 0
-  detectionRange: 7
-  moveSpeed: 0.5
 --- !u!114 &1582740356
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -62483,10 +62390,109 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 15f33fab5cca118489943bcc0bdfb559, type: 3}
+--- !u!1 &901190
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 901191}
+  - component: {fileID: 901192}
+  - component: {fileID: 110009}
+  m_Layer: 0
+  m_Name: Office Door - Tutorial Light
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &901191
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 901190}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalPosition: {x: -2.15, y: 1.6, z: 1.55}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!108 &901192
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 901190}
+  m_Enabled: 0
+  serializedVersion: 13
+  m_Type: 2
+  m_Color: {r: 0.3, g: 1, b: 0.56, a: 1}
+  m_Intensity: 8
+  m_Range: 3.5
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize2D: {x: 10, y: 10}
+  m_Shadows:
+    m_Type: 0
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 0.567
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.1
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 5000
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShapeRadius: 0
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 901191}
   - {fileID: 120021}
   - {fileID: 110002}
   - {fileID: 110007}
