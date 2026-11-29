@@ -85,6 +85,7 @@ namespace OrbCombat
                 }
                 else
                 {
+                    if (nearest == mouth) BlackHole.PlayEatingSound();
                     orb.EndFlight(nearest == mouth);
                     return;
                 }

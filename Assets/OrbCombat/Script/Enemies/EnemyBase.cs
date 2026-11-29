@@ -64,6 +64,7 @@ namespace OrbCombat
 
             if (level.IsInBlackHole(transform.position))
             {
+                BlackHole.PlayEatingSound();
                 EnteredBlackHole?.Invoke(this);
                 Die();
                 return;
