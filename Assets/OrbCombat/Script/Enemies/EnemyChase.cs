@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace OrbCombat
 {
@@ -25,33 +26,93 @@ namespace OrbCombat
                 IsChasing = true;
         }
 
-        private bool Clear(Vector3 a, Vector3 b, LevelManager level, bool approachPlayer = false)
+        // Only voluntary movement uses these exclusion zones. Impulses still enter mouths.
+        public static bool MouthClear(Vector3 a, Vector3 b, LevelManager level, float padding)
         {
             Vector3 delta = CombatPhysics.Flat(b - a);
-            if (approachPlayer && Physics.Linecast(CombatPhysics.At(a, 0.55f),
-                CombatPhysics.At(b, 0.55f), level.Walls, QueryTriggerInteraction.Ignore))
-                return false;
-            float distance = Mathf.Max(0f, delta.magnitude - (approachPlayer ? 0.8f : 0f));
-            return distance == 0f || !CombatPhysics.Wall(a, delta.normalized,
-                distance, 0.5f, level.Walls, out _);
+            if (level.blackHoles == null) return true;
+            foreach (var hole in level.blackHoles)
+            {
+                if (!hole) continue;
+                float radius = hole.EffectiveRadius + padding;
+                Vector3 offset = CombatPhysics.Flat(a - hole.transform.position);
+                // Allow an enemy already in the safety margin to move outward.
+                if (offset.sqrMagnitude < radius * radius)
+                {
+                    if (Vector3.Dot(offset, delta) < -0.00001f) return false;
+                    continue;
+                }
+                float t = delta.sqrMagnitude > 0.000001f
+                    ? Mathf.Clamp01(-Vector3.Dot(offset, delta) / delta.sqrMagnitude) : 0f;
+                if ((offset + delta * t).sqrMagnitude < radius * radius) return false;
+            }
+            return true;
         }
 
-        // Extracted visibility graph from OfficeEncounter.Next().
+        private static bool Clear(Vector3 a, Vector3 b, LevelManager level, float radius, float padding)
+        {
+            Vector3 delta = CombatPhysics.Flat(b - a);
+            return MouthClear(a, b, level, padding) &&
+                !CombatPhysics.Wall(a, delta.normalized, delta.magnitude, radius, level.Walls, out _);
+        }
+
         public Vector3 NextWaypoint(Vector3 from, Vector3 goal, LevelManager level)
         {
-            if (Clear(from, goal, level, true)) return goal;
-            Transform[] points = level.routePoints;
-            if (points == null || points.Length == 0) return from;
-            int n = points.Length;
+            var movement = GetComponent<EnemyMovement>();
+            return SafeWaypoint(from, goal, level, movement.collisionRadius, movement.mouthSafetyMargin);
+        }
+
+        public static Vector3 SafeWaypoint(Vector3 from, Vector3 goal, LevelManager level,
+                                           float radius, float margin)
+        {
+            float padding = radius + margin;
+            // Stop outside the danger zone if the target itself is inside it.
+            if (level.blackHoles != null)
+                foreach (var hole in level.blackHoles)
+                {
+                    if (!hole) continue;
+                    Vector3 offset = CombatPhysics.Flat(goal - hole.transform.position);
+                    float safe = hole.EffectiveRadius + padding + 0.12f;
+                    if (offset.magnitude < safe)
+                    {
+                        if (offset.sqrMagnitude < 0.000001f)
+                            offset = CombatPhysics.Flat(from - hole.transform.position);
+                        if (offset.sqrMagnitude < 0.000001f) offset = Vector3.right;
+                        goal = hole.transform.position + offset.normalized * safe;
+                        goal.y = from.y;
+                    }
+                }
+            if (Clear(from, goal, level, radius, padding)) return goal;
+            var points = new List<Vector3>();
+            if (level.routePoints != null)
+                foreach (var point in level.routePoints)
+                    if (point) points.Add(point.position);
+            // Add a ring of waypoints around every mouth; adjacent chords stay outside the safety radius.
+            if (level.blackHoles != null)
+                foreach (var hole in level.blackHoles)
+                {
+                    if (!hole) continue;
+                    const int count = 12;
+                    float ring = (hole.EffectiveRadius + padding + 0.12f) / Mathf.Cos(Mathf.PI / count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        float angle = i * 2f * Mathf.PI / count;
+                        Vector3 point = hole.transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * ring;
+                        point.y = from.y;
+                        if (!Physics.CheckSphere(CombatPhysics.At(point, 0.55f), radius, level.Walls, QueryTriggerInteraction.Ignore))
+                            points.Add(point);
+                    }
+                }
+            points.RemoveAll(point => CombatPhysics.Flat(point - from).sqrMagnitude < 0.0004f);
+            int n = points.Count;
             float[] cost = new float[n];
             bool[] used = new bool[n];
             int[] first = new int[n];
             for (int i = 0; i < n; i++)
             {
                 first[i] = i;
-                cost[i] = points[i] && Clear(from, points[i].position, level)
-                    ? CombatPhysics.Flat(from - points[i].position).magnitude
-                    : float.PositiveInfinity;
+                cost[i] = Clear(from, points[i], level, radius, padding)
+                    ? CombatPhysics.Flat(from - points[i]).magnitude : float.PositiveInfinity;
             }
             float best = float.PositiveInfinity;
             Vector3 next = from;
@@ -62,18 +123,17 @@ namespace OrbCombat
                     if (!used[i] && cost[i] < best && (k < 0 || cost[i] < cost[k])) k = i;
                 if (k < 0) break;
                 used[k] = true;
-                Vector3 p = points[k].position;
+                Vector3 p = points[k];
                 float total = cost[k] + CombatPhysics.Flat(goal - p).magnitude;
-                if (total < best && Clear(p, goal, level, true))
+                if (total < best && Clear(p, goal, level, radius, padding))
                 {
                     best = total;
-                    next = points[first[k]].position;
+                    next = points[first[k]];
                 }
                 for (int i = 0; i < n; i++)
                 {
-                    if (!points[i]) continue;
-                    float distance = cost[k] + CombatPhysics.Flat(p - points[i].position).magnitude;
-                    if (!used[i] && distance < cost[i] && Clear(p, points[i].position, level))
+                    float distance = cost[k] + CombatPhysics.Flat(p - points[i]).magnitude;
+                    if (!used[i] && distance < cost[i] && Clear(p, points[i], level, radius, padding))
                     {
                         cost[i] = distance;
                         first[i] = first[k];

@@ -12,9 +12,22 @@ namespace OrbCombat
         [Tooltip("Enable for Stationary Enemy so it bounces off ALL walls, not only the rebound screen.")]
         public bool bounceOffAllWalls = false;
 
+        [Min(0f)] public float mouthSafetyMargin = 0.2f;
+
         private Vector3 impulse;
         public void ResetState() => impulse = Vector3.zero;
         public void ApplyImpulse(Vector3 velocity) => impulse = velocity;
+
+        private void MoveSafely(Vector3 delta, LevelManager level)
+        {
+            Vector3 before = transform.position;
+            float padding = collisionRadius + mouthSafetyMargin;
+            if (!EnemyChase.MouthClear(before, before + delta, level, padding)) return;
+            CombatPhysics.Move(transform, delta, collisionRadius, level.Walls);
+            // Wall sliding can change the actual direction; reject unsafe displacement.
+            if (!EnemyChase.MouthClear(before, transform.position, level, padding))
+                transform.position = before;
+        }
 
         public void Tick(float dt, EnemyBase enemy, PlayerController player, LevelManager level)
         {

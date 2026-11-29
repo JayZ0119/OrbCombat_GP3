@@ -11,6 +11,8 @@ namespace OrbCombat
 
         public void ResetState() => forward = true;
 
+        public Vector3 Destination(Vector3 spawnPosition) => forward && patrolEndpoint ? patrolEndpoint.position : spawnPosition;
+
         public Vector3 DesiredMovement(float dt, Vector3 spawnPosition)
         {
             if (!patrolEndpoint) return Vector3.zero;
