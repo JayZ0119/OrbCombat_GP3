@@ -39,6 +39,7 @@ public class CombatHUDConnector : MonoBehaviour
         // Update orb status UI
         if (orbController != null)
         {
+            combatHUD.UpdateRage(orbController, playerHealth == null || !playerHealth.IsDead);
             bool flying = orbController.IsFlying;
 
             bool returning =

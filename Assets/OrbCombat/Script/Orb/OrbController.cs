@@ -35,6 +35,10 @@ namespace OrbCombat
         private Material auraMaterial;
         public bool IsBurstBusy => pendingShots > 0 || extras.Count > 0;
         private bool Armed => armedUntil > 0f && Time.time < armedUntil;
+        public int RagePoints => rage;
+        public int RageCapacity => rageRequired;
+        public bool RageArmed => Armed;
+        public float RageTimeLeft => Mathf.Max(0f, armedUntil - Time.time);
         public void RegisterRageHit()
         {
             if (!bonusOrb && !empoweredShot && !IsBurstBusy && armedUntil == 0f)
@@ -293,19 +297,6 @@ namespace OrbCombat
         private void OnGUI()
         {
             if (bonusOrb || !game || !player || !level || game.playerHealth.IsDead || level.IsComplete) return;
-            Color previous = GUI.color;
-            float x = 18f, y = 112f;
-            GUI.color = Color.white;
-            GUI.Box(new Rect(x, y, 238f, 56f), "");
-            string status = Armed ? $"ATTACK: {Mathf.Max(0f, armedUntil - Time.time):0.0}s" : rage >= rageRequired ? "SPACE: RAGE READY" : $"RAGE {rage}/{rageRequired}";
-            GUI.Label(new Rect(x + 8f, y + 3f, 222f, 24f), status);
-            for (int i = 0; i < rageRequired; i++)
-            {
-                GUI.color = i < rage ? (Armed ? new Color(1f,.35f,.05f) : new Color(1f,.75f,.12f)) : new Color(.25f,.25f,.25f);
-                float w = 220f / rageRequired;
-                GUI.DrawTexture(new Rect(x + 8f + i*w, y + 30f, Mathf.Max(1f,w-2f), 14f), Texture2D.whiteTexture);
-            }
-            GUI.color = previous;
             if (!level || !level.HasRotatingTable || !player || !game) return;
             Camera camera = player.aimCamera ? player.aimCamera : Camera.main;
             if (!camera) return;
