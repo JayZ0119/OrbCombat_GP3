@@ -41,6 +41,9 @@ namespace OrbCombat
 
             Camera view = aimCamera ? aimCamera : Camera.main;
             if (!view) return;
+            Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.ProjectOnPlane(view.transform.right, Vector3.up).normalized;
+            if (forward.sqrMagnitude > .01f) input = right * input.x + forward * input.z;
             Ray ray = view.ScreenPointToRay(mouse.position.ReadValue());
             if (new Plane(Vector3.up, Vector3.up * 0.7f).Raycast(ray, out float distance))
             {

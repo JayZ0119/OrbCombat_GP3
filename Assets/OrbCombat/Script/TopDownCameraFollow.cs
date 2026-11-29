@@ -9,6 +9,9 @@ public class TopDownCameraFollow : MonoBehaviour
     public LevelManager level;
 
     public float height = 18f;
+    public float pitch = 55f;
+    public float yaw = -22f;
+    Vector3 ViewOffset => Quaternion.Euler(pitch, yaw, 0f) * Vector3.back * (height / Mathf.Sin(pitch * Mathf.Deg2Rad));
     public float smoothTime = 0.25f;
 
     [Header("Camera Sway")]
@@ -54,14 +57,10 @@ public class TopDownCameraFollow : MonoBehaviour
     {
         if (!target) return;
 
-        followPosition = new Vector3(
-            target.position.x,
-            height,
-            target.position.z
-        );
+        followPosition = new Vector3(target.position.x, 0f, target.position.z) + ViewOffset;
 
         transform.position = followPosition;
-        transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
 
         previousTargetPosition = target.position;
     }
@@ -70,11 +69,7 @@ public class TopDownCameraFollow : MonoBehaviour
     {
         if (!target) return;
 
-        Vector3 desiredPosition = new Vector3(
-            target.position.x,
-            height,
-            target.position.z
-        );
+        Vector3 desiredPosition = new Vector3(target.position.x, 0f, target.position.z) + ViewOffset;
 
         followPosition = Vector3.SmoothDamp(
             followPosition,
@@ -134,8 +129,8 @@ public class TopDownCameraFollow : MonoBehaviour
             followPosition + swayOffset + shakeOffset;
 
         transform.rotation = Quaternion.Euler(
-            90f,
-            0f,
+            pitch,
+            yaw,
             wave * rotationSway * swayWeight
         );
 
