@@ -1415,7 +1415,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 110073}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1533,7 +1533,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 110078}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1651,7 +1651,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 110083}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1769,7 +1769,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 110088}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -3439,6 +3439,11 @@ MonoBehaviour:
   - {fileID: 110130}
   - {fileID: 110132}
   reboundScreen: {fileID: 0}
+  hrEnemies: []
+  officeDoor: {fileID: 0}
+  officeDoorLight: {fileID: 0}
+  officeDoorLift: 2.4
+  officeDoorSpeed: 8
 --- !u!114 &901103
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -39915,8 +39920,8 @@ MonoBehaviour:
   recallSpeed: 15
   rageRequired: 10
   rageWindow: 3
-  burstInterval: 0.15
-  bonusOrbLifetime: 5
+  burstInterval: 0.3
+  bonusOrbLifetime: 8
 --- !u!114 &1185653398
 MonoBehaviour:
   m_ObjectHideFlags: 0
