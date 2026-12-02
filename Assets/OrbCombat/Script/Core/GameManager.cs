@@ -49,6 +49,7 @@ namespace OrbCombat
             }
             if (playerHealth.IsDead) { orb.StopRageEffects(); return; }
 
+            if (level.openOffice) level.openOffice.PollInput(player);
             player.ReadInput();
             if (player.HasMovementInput) BeginAction();
             orb.ReadInput();
@@ -78,6 +79,7 @@ namespace OrbCombat
                 playerHealth.TryDamage(playerHazard.damage);
 
             level.UpdateMeetingEntrance(player.transform.position);
+            if (level.openOffice) level.openOffice.Tick(dt, player, level);
             foreach (var enemy in level.Enemies)
                 if (level.CanEngage(enemy))
                     enemy.Tick(dt, player, playerHealth, level);

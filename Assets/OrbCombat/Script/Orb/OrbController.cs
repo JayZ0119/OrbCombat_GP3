@@ -201,8 +201,9 @@ namespace OrbCombat
             if (!IsBurstProjectile)
             {
                 UpdateAura();
-                UpdateRicochetTrail(IsFlying && Banked);
+
             }
+            UpdateRicochetTrail(IsFlying && (Banked || IsBurstProjectile));
             if (!IsFlying)
                 orbVisual.position = CombatPhysics.At(player.transform.position + player.Aim * 0.48f, 0.7f);
             if (aimMarker)
@@ -238,20 +239,41 @@ namespace OrbCombat
             leftHand = !near;
         }
 
+        private GameObject CreateBurstCup(Transform projectile)
+        {
+            var visual = new GameObject("Cup visual");
+            visual.transform.SetParent(projectile, false);
+            visual.transform.localScale = orbVisual.lossyScale;
+            // Copy art only. Cloning the shared scene object also cloned its input,
+            // reload UI and audio scripts, which could suppress the burst cup.
+            foreach (MeshRenderer renderer in orbVisual.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool shown = visibleOrbMeshes != null
+                    ? System.Array.IndexOf(visibleOrbMeshes, renderer) >= 0 : renderer.enabled;
+                if (!shown || !renderer.TryGetComponent<MeshFilter>(out var source)) continue;
+
+                var mesh = new GameObject(renderer.gameObject.name);
+                mesh.transform.SetParent(visual.transform, false);
+                Matrix4x4 relative = orbVisual.worldToLocalMatrix * source.transform.localToWorldMatrix;
+                mesh.transform.localPosition = relative.GetColumn(3);
+                mesh.transform.localRotation = relative.rotation;
+                mesh.transform.localScale = relative.lossyScale;
+                mesh.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+                mesh.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+            }
+            return visual;
+        }
+
         private void SpawnBurstProjectile(int shotBit)
         {
             var host = new GameObject("Rage projectile");
-            var visual = Instantiate(orbVisual.gameObject, host.transform);
-            visual.transform.localScale = orbVisual.lossyScale;
-            foreach (var c in visual.GetComponentsInChildren<Collider>(true)) c.enabled = false;
-            foreach (var b in visual.GetComponentsInChildren<Rigidbody>(true)) { b.isKinematic = true; b.detectCollisions = false; }
-            visual.SetActive(true);
+            var visual = CreateBurstCup(host.transform);
             var extra = host.AddComponent<OrbController>();
             extra.IsBurstProjectile = true;
             extra.burstSequence = burstSequence;
             extra.BurstShotBit = shotBit;
             extra.orbVisual = visual.transform;
-            extra.orbRenderer = visual.GetComponent<Renderer>();
+            extra.orbRenderer = visual.GetComponentInChildren<Renderer>();
             extra.collision = host.AddComponent<OrbCollision>();
             extra.tuning = tuning;
             extra.throwSpeed = throwSpeed;
@@ -336,7 +358,7 @@ namespace OrbCombat
                 ricochetTrail.minVertexDistance = .035f;
                 ricochetTrail.startWidth = .28f;
                 ricochetTrail.endWidth = 0f;
-                ricochetTrail.startColor = new Color(1f, .87f, .28f, 1f);
+                ricochetTrail.startColor = IsBurstProjectile ? new Color(1f, .60f, .20f, 1f) : new Color(1f, .87f, .28f, 1f);
                 ricochetTrail.endColor = new Color(1f, .45f, .04f, 0f);
                 ricochetTrail.numCapVertices = 4;
                 ricochetTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

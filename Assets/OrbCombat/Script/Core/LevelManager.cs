@@ -18,6 +18,7 @@ namespace OrbCombat
         private ContactHazard[] contactHazards = new ContactHazard[0];
         public Collider reboundScreen;
         public LobbyPuzzle lobby;
+        public OpenOfficePuzzle openOffice;
 
         [Header("HR / Open Office entrance")]
         [SerializeField] private EnemyBase[] hrEnemies = new EnemyBase[0];
@@ -52,7 +53,8 @@ namespace OrbCombat
             (!lobby || enemy != lobby.securityGuard || lobby.GuardDelivered);
         public bool HasRotatingTable => game && game.rotatingTable;
         public RotatingTable ActiveTable => game ? game.rotatingTable : null;
-        public int EnemyCount => enemies == null ? 0 : enemies.Length;
+        public int EnemyCount => openOffice && openOffice.trappedRoomEmployee && !openOffice.trappedRoomEmployee.IsAlive
+            ? Mathf.Max(0, enemies.Length - 1) : enemies.Length;
         public int Remaining
         {
             get
@@ -64,7 +66,7 @@ namespace OrbCombat
                 return count;
             }
         }
-        public bool IsComplete => EnemyCount > 0 && Remaining == 0;
+        public bool IsComplete => openOffice ? openOffice.Completed : EnemyCount > 0 && Remaining == 0;
 
         private bool HasClearedHR
         {
@@ -98,6 +100,7 @@ namespace OrbCombat
             foreach (var enemy in enemies)
                 if (enemy) enemy.ResetState();
             if (lobby) lobby.ResetPuzzle();
+            if (openOffice) openOffice.ResetPuzzle();
             game.orb.ResetState();
             if (officeDoor) officeDoor.localPosition = closedDoorPosition;
             if (officeDoorLight) officeDoorLight.enabled = false;
@@ -170,6 +173,12 @@ namespace OrbCombat
                 float width = Mathf.Min(480f, Screen.width - 24f);
                 GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 103, width, 42), objective);
             }
+            if (openOffice && !IsComplete && !game.playerHealth.IsDead)
+            {
+                float width = Mathf.Min(620f, Screen.width - 24f);
+                GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 112, width, 48),
+                    openOffice.Objective(game.player.transform.position), new GUIStyle(GUI.skin.box) { wordWrap = true });
+            }
             if (lobby && !IsComplete && !game.playerHealth.IsDead)
             {
                 float width = Mathf.Min(560f, Screen.width - 24f);
@@ -189,10 +198,10 @@ namespace OrbCombat
             if (game.playerHealth.IsDead || IsComplete)
             {
                 string message = IsComplete
-                    ? (lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "HR Office cleared")
+                    ? (openOffice ? "Open Office cleared" : lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "HR Office cleared")
                     : "Defeated";
                 string action = IsComplete && !string.IsNullOrEmpty(nextSceneName)
-                    ? (HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")
+                    ? (lobby ? "Enter - Open Office" : HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")
                     : "Press R to restart";
                 GUI.Box(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 25, 200, 50),
                     message + "\n" + action);

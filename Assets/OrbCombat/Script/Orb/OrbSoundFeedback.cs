@@ -18,6 +18,7 @@ namespace OrbCombat
         public AudioClip thirdAndLaterWallBounce;
 
         [Header("Other hits")]
+        public AudioClip throwSound;
         public AudioClip enemyHit;
         public AudioClip enemyDeath;
 
@@ -66,7 +67,11 @@ namespace OrbCombat
             }
         }
 
-        private void OnShotFired() => wallBounceCount = 0;
+        private void OnShotFired()
+        {
+            wallBounceCount = 0;
+            Play(throwSound, .65f);
+        }
 
         private void OnWallBounced()
         {

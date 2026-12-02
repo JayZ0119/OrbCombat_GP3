@@ -138,6 +138,11 @@ namespace OrbCombat
                         orb.EndFlight(false);
                         return;
                     }
+                    if (level.openOffice && level.openOffice.HitProp(surface.collider, orb))
+                    {
+                        orb.EndFlight(false);
+                        return;
+                    }
                     if (!orb.TryRicochet()) return;
                     Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     orb.Direction = Vector3.Reflect(direction, normal);

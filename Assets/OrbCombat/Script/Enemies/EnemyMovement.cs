@@ -69,6 +69,7 @@ namespace OrbCombat
             if (enemy.IsStunned) return;
 
             if (level.lobby && level.lobby.TryLeaveSecurityOffice(dt, enemy, level)) return;
+            if (level.openOffice && level.openOffice.TryGuideEnemy(enemy, level, dt)) return;
 
             if (enemy.Chase && enemy.Chase.IsChasing)
             {
@@ -76,7 +77,7 @@ namespace OrbCombat
                     : player.transform.position;
                 Vector3 next = enemy.Chase.NextWaypoint(transform.position, target, level);
                 Vector3 delta = CombatPhysics.Flat(next - transform.position);
-                Vector3 step = level.lobby
+                Vector3 step = (level.lobby || level.openOffice)
                     ? Vector3.ClampMagnitude(delta, enemy.Chase.moveSpeed * dt)
                     : delta.normalized * (enemy.Chase.moveSpeed * dt);
                 CombatPhysics.Move(transform, step, collisionRadius, level.Walls);
