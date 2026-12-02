@@ -17,6 +17,8 @@ namespace OrbCombat
         // Cached per-object hazard components, discovered when the level is bound.
         private ContactHazard[] contactHazards = new ContactHazard[0];
         public Collider reboundScreen;
+        public LobbyPuzzle lobby;
+        public bool CanChargeOrb => HasRotatingTable || lobby;
 
         [Header("HR / Open Office entrance")]
         [SerializeField] private EnemyBase[] hrEnemies = new EnemyBase[0];
@@ -32,7 +34,8 @@ namespace OrbCombat
         public bool CombatActive => !meetingCombatEntrance || meetingCombatStarted;
 
         public bool CanEngage(EnemyBase enemy) =>
-            enemy && enemy.IsAlive && (CombatActive || enemy == meetingEntranceEnemy);
+            enemy && enemy.IsAlive && (CombatActive || enemy == meetingEntranceEnemy) &&
+            (!lobby || enemy != lobby.securityGuard || lobby.SecurityGuardActive);
 
         public void UpdateMeetingEntrance(Vector3 playerPosition)
         {
@@ -45,6 +48,9 @@ namespace OrbCombat
         public EnemyBase[] Enemies => enemies;
         public LayerMask Walls => walls;
         public Collider ReboundScreen => reboundScreen;
+        public bool RequiresTableKills => ActiveTable && ActiveTable.HasLethalSweep;
+        public bool CanEnemyDie(EnemyBase enemy) => !RequiresTableKills &&
+            (!lobby || enemy != lobby.securityGuard || lobby.GuardDelivered);
         public bool HasRotatingTable => game && game.rotatingTable;
         public RotatingTable ActiveTable => game ? game.rotatingTable : null;
         public int EnemyCount => enemies == null ? 0 : enemies.Length;
@@ -92,6 +98,7 @@ namespace OrbCombat
             if (game.rotatingTable) game.rotatingTable.ResetState();
             foreach (var enemy in enemies)
                 if (enemy) enemy.ResetState();
+            if (lobby) lobby.ResetPuzzle();
             game.orb.ResetState();
             if (officeDoor) officeDoor.localPosition = closedDoorPosition;
             if (officeDoorLight) officeDoorLight.enabled = false;
@@ -145,7 +152,7 @@ namespace OrbCombat
 
         public void TryLoadNextScene()
         {
-            if (IsComplete && !HasRotatingTable && !string.IsNullOrEmpty(nextSceneName))
+            if (IsComplete && !string.IsNullOrEmpty(nextSceneName))
                 SceneManager.LoadScene(nextSceneName);
         }
 
@@ -154,7 +161,7 @@ namespace OrbCombat
             if (!game || !game.playerHealth || enemies == null) return;
             GUI.Box(new Rect(12, 10, 365, 28),
                 $"{roomName}     Health {game.playerHealth.CurrentHealth}/{game.playerHealth.MaxHealth}     Enemies {Remaining}/{EnemyCount}");
-            string help = HasRotatingTable
+            string help = CanChargeOrb
                 ? "WASD move   /   Hold left to charge, release to throw   /   RMB recall\nR restart"
                 : "WASD move   /   Left click throw   /   Right click recall   /   R restart\nBank shots off walls and desks. Push enemies into a CEO mouth.";
             if (meetingCombatEntrance && ActiveTable && !game.playerHealth.IsDead && !IsComplete)
@@ -164,6 +171,12 @@ namespace OrbCombat
                     : ActiveTable.PuzzleHint(game.orb);
                 float width = Mathf.Min(480f, Screen.width - 24f);
                 GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 103, width, 42), objective);
+            }
+            if (lobby && !IsComplete && !game.playerHealth.IsDead)
+            {
+                float width = Mathf.Min(560f, Screen.width - 24f);
+                GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 108, width, 46),
+                    lobby.Objective, new GUIStyle(GUI.skin.box) { wordWrap = true });
             }
             if (officeDoor)
             {
@@ -178,9 +191,11 @@ namespace OrbCombat
             if (game.playerHealth.IsDead || IsComplete)
             {
                 string message = IsComplete
-                    ? (HasRotatingTable ? "Meeting Room cleared" : "Heavy throw unlocked!")
+                    ? (lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "Heavy throw unlocked!")
                     : "Defeated";
-                string action = IsComplete && !HasRotatingTable ? "Enter - Meeting Room" : "Press R to restart";
+                string action = IsComplete && !string.IsNullOrEmpty(nextSceneName)
+                    ? (HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")
+                    : "Press R to restart";
                 GUI.Box(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 25, 200, 50),
                     message + "\n" + action);
             }

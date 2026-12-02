@@ -50,7 +50,8 @@ namespace OrbCombat
             GUI.color = new Color(0.67f, 0.92f, 1f, 0.88f);
             DrawPreviewSegment(camera, origin, end, false);
 
-            if (!orb.RageArmed && !enemy && first == wall && wall < previewRange)
+            if (!orb.RageArmed && !enemy && first == wall && wall < previewRange &&
+                (!orb.Level.lobby || !orb.Level.lobby.IsLockedCrate(surface.collider)))
             {
                 Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                 Vector3 reflected = Vector3.Reflect(direction, normal);
@@ -131,6 +132,11 @@ namespace OrbCombat
                     RotatingTable table = level.ActiveTable;
                     if (table && surface.collider == table.TableCollider)
                         table.OnOrbHit(surface, orb);
+                    if (level.lobby && level.lobby.TryHitCrate(surface.collider, orb.Banked))
+                    {
+                        orb.EndFlight(false);
+                        return;
+                    }
                     if (!orb.TryRicochet()) return;
                     Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     orb.Direction = Vector3.Reflect(direction, normal);

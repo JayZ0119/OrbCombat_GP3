@@ -132,7 +132,7 @@ namespace OrbCombat
             }
 
             bool throwPressed = mouse.leftButton.wasPressedThisFrame && !IsFlying && !IsBurstBusy && recovery <= 0f;
-            bool canCharge = level.HasRotatingTable;
+            bool canCharge = level.CanChargeOrb;
 
             if (canCharge && throwPressed)
             {
@@ -332,7 +332,7 @@ namespace OrbCombat
             if (collision && (RageArmed || (!reloading && !IsFlying && !IsBurstBusy)))
                 collision.DrawAimPreview(camera);
 
-            if (reloading || !level.HasRotatingTable || !charging) return;
+            if (reloading || !level.CanChargeOrb || !charging) return;
             Vector3 screen = camera.WorldToScreenPoint(player.transform.position);
             if (screen.z <= 0f) return;
 

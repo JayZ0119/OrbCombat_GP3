@@ -28,6 +28,7 @@ namespace OrbCombat
         private int trackedBurst;
         private int leftHits, rightHits, countedShots;
         public bool IsOpen { get; private set; }
+        public bool HasLethalSweep => entrancePuzzle;
         private float turnRemaining;
         public BoxCollider TableCollider => tableCollider;
 

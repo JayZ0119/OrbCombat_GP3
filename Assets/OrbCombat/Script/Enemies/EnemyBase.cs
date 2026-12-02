@@ -95,14 +95,15 @@ namespace OrbCombat
             Movement.Tick(dt, this, player, level);
             Physics.SyncTransforms();
 
-            if (level.IsInBlackHole(transform.position))
+            if (level.CanEnemyDie(this) && level.IsInBlackHole(transform.position))
             {
                 BlackHole.PlayEatingSound();
                 EnteredBlackHole?.Invoke(this);
                 Die();
                 return;
             }
-            if (immunity <= 0f && level.TryGetContactHazard(transform.position, 0.5f, false, out var enemyHazard))
+            if (level.CanEnemyDie(this) && immunity <= 0f &&
+                level.TryGetContactHazard(transform.position, 0.5f, false, out var enemyHazard))
             {
                 immunity = hazardHitCooldown;
                 health -= enemyHazard.damage;

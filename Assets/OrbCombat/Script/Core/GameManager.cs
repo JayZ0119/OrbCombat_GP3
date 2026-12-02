@@ -41,6 +41,7 @@ namespace OrbCombat
             }
             if (level.IsComplete)
             {
+                if (level.lobby) level.lobby.UnlockElevator();
                 orb.StopRageEffects();
                 if (keyboard != null && keyboard.enterKey.wasPressedThisFrame)
                     level.TryLoadNextScene();
@@ -64,7 +65,8 @@ namespace OrbCombat
             playerHealth.Tick(dt);
             orb.TickRecovery(dt);
             if (rotatingTable) rotatingTable.Tick(dt, level, player, orb);
-            player.Tick(dt);
+            bool carried = level.lobby && level.lobby.Tick(dt, player);
+            if (!carried) player.Tick(dt);
             Physics.SyncTransforms();
 
             if (level.IsInBlackHole(player.transform.position))

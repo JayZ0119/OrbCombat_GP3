@@ -31,6 +31,15 @@ namespace OrbCombat
 
         public void Tick(float dt, EnemyBase enemy, PlayerController player, LevelManager level)
         {
+            if (level.lobby && level.lobby.Holds(enemy)) return;
+            if (level.lobby && level.lobby.DrivesExit(enemy))
+            {
+                Vector3 exit = level.lobby.ChaseTarget(enemy, player.transform.position);
+                Vector3 step = Vector3.ClampMagnitude(CombatPhysics.Flat(exit - transform.position), 2.3f * dt);
+                CombatPhysics.Move(transform, step, collisionRadius, level.Walls);
+                return;
+            }
+
             if (impulse.sqrMagnitude > 0.25f)
             {
                 Vector3 velocity = impulse;
@@ -59,9 +68,13 @@ namespace OrbCombat
 
             if (enemy.IsStunned) return;
 
+            if (level.lobby && level.lobby.TryLeaveSecurityOffice(dt, enemy, level)) return;
+
             if (enemy.Chase && enemy.Chase.IsChasing)
             {
-                Vector3 next = enemy.Chase.NextWaypoint(transform.position, player.transform.position, level);
+                Vector3 target = level.lobby ? level.lobby.ChaseTarget(enemy, player.transform.position)
+                    : player.transform.position;
+                Vector3 next = enemy.Chase.NextWaypoint(transform.position, target, level);
                 Vector3 direction = CombatPhysics.Flat(next - transform.position).normalized;
                 CombatPhysics.Move(transform, direction * (enemy.Chase.moveSpeed * dt), collisionRadius, level.Walls);
             }

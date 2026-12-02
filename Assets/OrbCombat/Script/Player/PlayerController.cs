@@ -17,6 +17,7 @@ namespace OrbCombat
         private Vector3 input;
         private Vector3 impulse;
         public Vector3 Aim { get; private set; } = Vector3.right;
+        public Vector3 MovementInput => input;
         public bool HasMovementInput => input.sqrMagnitude > 0f;
 
         private void Awake() => spawnPosition = transform.position;
