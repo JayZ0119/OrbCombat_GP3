@@ -40,7 +40,7 @@ namespace OrbCombat
                 EnemyBase struckEnemy = null;
                 foreach (var enemy in level.Enemies)
                 {
-                    if (!enemy || !enemy.IsAlive) continue;
+                    if (!level.CombatActive || !enemy || !enemy.IsAlive) continue;
                     float distance = CombatPhysics.CircleEntry(visual.position,
                         enemy.transform.position, direction, 0.78f, false);
                     if (distance < nearest)
@@ -73,11 +73,8 @@ namespace OrbCombat
                     orb.RegisterRageHit();
                     Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     RotatingTable table = level.ActiveTable;
-                    if (orb.Heavy && table && surface.collider == table.TableCollider)
-                    {
-                        table.OnHeavyOrbHit(surface, direction);
-                        orb.Heavy = false;
-                    }
+                    if (table && surface.collider == table.TableCollider)
+                        table.OnOrbHit(surface, orb);
                     orb.Direction = Vector3.Reflect(direction, normal);
                     visual.position += normal * 0.002f;
                     orb.Banked = true;

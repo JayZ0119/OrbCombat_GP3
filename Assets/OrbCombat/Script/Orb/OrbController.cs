@@ -30,6 +30,10 @@ namespace OrbCombat
         private float nextShot, expiresAt;
         private Vector3 burstDirection;
         private bool burstHeavy;
+        private int burstSequence;
+        private Vector3 burstOrigin;
+        public int BurstSequence => empoweredShot || bonusOrb ? burstSequence : 0;
+        public int BurstShotBit { get; private set; }
         private readonly List<OrbController> extras = new List<OrbController>();
         private LineRenderer aura;
         private Material auraMaterial;
@@ -88,6 +92,7 @@ namespace OrbCombat
             rage = 0;
             armedUntil = 0f;
             empoweredShot = false;
+            burstSequence = BurstShotBit = 0;
             if (aura) aura.enabled = false;
             charge = recovery = 0f;
             charging = leftHand = IsFlying = IsReturning = Banked = Heavy = false;
@@ -130,6 +135,9 @@ namespace OrbCombat
                 {
                     rage = 0;
                     armedUntil = 0f;
+                    burstSequence++;
+                    BurstShotBit = 1;
+                    burstOrigin = orbVisual.position;
                     burstDirection = Direction;
                     burstHeavy = Heavy;
                     pendingShots = 2;
@@ -224,6 +232,8 @@ namespace OrbCombat
             visual.SetActive(true);
             var extra = host.AddComponent<OrbController>();
             extra.bonusOrb = true;
+            extra.burstSequence = burstSequence;
+            extra.BurstShotBit = pendingShots == 2 ? 2 : 4;
             extra.orbVisual = visual.transform;
             extra.orbRenderer = visual.GetComponent<Renderer>();
             extra.collision = host.AddComponent<OrbCollision>();
@@ -235,7 +245,9 @@ namespace OrbCombat
             extra.Heavy = burstHeavy;
             extra.IsFlying = true;
             extra.expiresAt = Time.time + bonusOrbLifetime;
-            visual.transform.position = CombatPhysics.At(player.transform.position, 0.7f);
+            visual.transform.position = level.ActiveTable && level.ActiveTable.PuzzleLocked
+                ? burstOrigin
+                : CombatPhysics.At(player.transform.position, 0.7f);
             extras.Add(extra);
         }
 

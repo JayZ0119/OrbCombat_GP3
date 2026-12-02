@@ -25,6 +25,17 @@ namespace OrbCombat
         [SerializeField, Min(0.1f)] private float officeDoorLift = 2.4f;
         [SerializeField, Min(0.1f)] private float officeDoorSpeed = 8f;
         private Vector3 closedDoorPosition;
+        [SerializeField] private Transform meetingCombatEntrance;
+        private bool meetingCombatStarted;
+
+        public bool CombatActive => !meetingCombatEntrance || meetingCombatStarted;
+
+        public void UpdateMeetingEntrance(Vector3 playerPosition)
+        {
+            if (meetingCombatEntrance && ActiveTable && ActiveTable.IsOpen &&
+                meetingCombatEntrance.InverseTransformPoint(playerPosition).z > 0f)
+                meetingCombatStarted = true;
+        }
 
         private GameManager game;
         public EnemyBase[] Enemies => enemies;
@@ -71,6 +82,7 @@ namespace OrbCombat
         public void ResetLevel()
         {
             if (!game) return;
+            meetingCombatStarted = false;
             game.player.ResetState();
             game.playerHealth.ResetHealth();
             if (game.rotatingTable) game.rotatingTable.ResetState();
@@ -139,8 +151,17 @@ namespace OrbCombat
             GUI.Box(new Rect(12, 10, 365, 28),
                 $"{roomName}     Health {game.playerHealth.CurrentHealth}/{game.playerHealth.MaxHealth}     Enemies {Remaining}/{EnemyCount}");
             string help = HasRotatingTable
-                ? "WASD move   /   Hold left to charge, release to throw   /   RMB recall\nHit either table end to spin it.   R restart"
+                ? "WASD move   /   Hold left to charge, release to throw   /   RMB recall\nR restart"
                 : "WASD move   /   Left click throw   /   Right click recall   /   R restart\nBank shots off walls and desks. Push enemies into a CEO mouth.";
+            if (meetingCombatEntrance && ActiveTable && !game.playerHealth.IsDead && !IsComplete)
+            {
+                string objective = CombatActive ? "Push the enemies into the CEO mouths."
+                    : ActiveTable.IsOpen ? "The passage is open. Enter the meeting room."
+                    : ActiveTable.PuzzleHint(game.orb);
+                float width = Mathf.Min(480f, Screen.width - 24f);
+                GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 103, width, 42), objective);
+                ActiveTable.DrawTargets(game.player.aimCamera ? game.player.aimCamera : Camera.main);
+            }
             if (officeDoor)
             {
                 string objective = !HasClearedHR

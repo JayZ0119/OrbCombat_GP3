@@ -75,14 +75,18 @@ namespace OrbCombat
             if (level.TryGetContactHazard(player.transform.position, 0.45f, true, out var playerHazard))
                 playerHealth.TryDamage(playerHazard.damage);
 
-            foreach (var enemy in level.Enemies)
-                if (enemy && enemy.IsAlive)
-                    enemy.Tick(dt, player, playerHealth, level);
+            level.UpdateMeetingEntrance(player.transform.position);
+            if (level.CombatActive)
+            {
+                foreach (var enemy in level.Enemies)
+                    if (enemy && enemy.IsAlive)
+                        enemy.Tick(dt, player, playerHealth, level);
 
-            // Laser shots advance after enemies move, matching the old encounter order.
-            foreach (var enemy in level.Enemies)
-                if (enemy && enemy.IsAlive && enemy.LaserAttack)
-                    enemy.LaserAttack.Tick(dt, player, playerHealth, level);
+                // Advance lasers after enemies move.
+                foreach (var enemy in level.Enemies)
+                    if (enemy && enemy.IsAlive && enemy.LaserAttack)
+                        enemy.LaserAttack.Tick(dt, player, playerHealth, level);
+            }
 
             orb.TickFlight(dt);
             orb.SyncVisuals();
