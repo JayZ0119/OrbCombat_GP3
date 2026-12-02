@@ -45,6 +45,8 @@ namespace OrbCombat
             Vector3 direction = orb.Player.Aim;
             float first = FindImpact(origin, direction, previewRange, float.PositiveInfinity,
                 out var surface, out float wall, out _, out var enemy);
+            if (orb.Level.ceoBoss)
+                first = orb.Level.ceoBoss.FindImpact(origin, direction, first, out _, out _);
             Vector3 end = origin + direction * Mathf.Min(first, previewRange);
             Color originalColor = GUI.color;
             GUI.color = new Color(0.67f, 0.92f, 1f, 0.88f);
@@ -58,6 +60,8 @@ namespace OrbCombat
                 Vector3 bounceStart = end + normal * 0.002f;
                 float second = FindImpact(bounceStart, reflected, previewRange, float.PositiveInfinity,
                     out _, out _, out _, out _);
+                if (orb.Level.ceoBoss)
+                    second = orb.Level.ceoBoss.FindImpact(bounceStart, reflected, second, out _, out _);
                 GUI.color = new Color(1f, 0.78f, 0.32f, 0.9f);
                 DrawPreviewSegment(camera, end, bounceStart + reflected * Mathf.Min(second, previewRange), true);
             }
@@ -111,10 +115,31 @@ namespace OrbCombat
                 float nearest = FindImpact(visual.position, direction, travel, hand,
                     out var surface, out float wall, out float mouth, out var struckEnemy);
 
+                bool hitBoss = false;
+                CeoBoss.Folder folder = null;
+                if (level.ceoBoss)
+                    nearest = level.ceoBoss.FindImpact(visual.position, direction, nearest, out hitBoss, out folder);
                 visual.position += direction * Mathf.Min(nearest, travel);
                 if (nearest > travel) break;
                 dt -= nearest / speed;
 
+                if (folder != null)
+                {
+                    level.ceoBoss.ReturnFolder(folder);
+                    orb.EndFlight(false);
+                    return;
+                }
+                if (hitBoss)
+                {
+                    bool consumed = level.ceoBoss.HitByCup(orb);
+                    if (consumed)
+                    {
+                        orb.EndFlight(!orb.Banked && !orb.IsReturning && orb.BurstSequence == 0);
+                        EnemyStruck?.Invoke();
+                    }
+                    else WallBounced?.Invoke();
+                    return;
+                }
                 if (struckEnemy)
                 {
                     orb.RegisterRageHit();
@@ -143,7 +168,7 @@ namespace OrbCombat
                         orb.EndFlight(false);
                         return;
                     }
-                    if (!orb.TryRicochet()) return;
+                    if (!orb.TryRicochet(level.ceoBoss != null)) return;
                     Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     orb.Direction = Vector3.Reflect(direction, normal);
                     visual.position += normal * 0.002f;

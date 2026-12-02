@@ -1609,7 +1609,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.LevelManager
   roomName: Open Office
-  nextSceneName: 
+  nextSceneName: Level05_CeoOffice
   walls:
     serializedVersion: 2
     m_Bits: 4

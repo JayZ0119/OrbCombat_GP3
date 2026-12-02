@@ -19,6 +19,7 @@ namespace OrbCombat
         public Collider reboundScreen;
         public LobbyPuzzle lobby;
         public OpenOfficePuzzle openOffice;
+        public CeoBoss ceoBoss;
 
         [Header("HR / Open Office entrance")]
         [SerializeField] private EnemyBase[] hrEnemies = new EnemyBase[0];
@@ -53,12 +54,13 @@ namespace OrbCombat
             (!lobby || enemy != lobby.securityGuard || lobby.GuardDelivered);
         public bool HasRotatingTable => game && game.rotatingTable;
         public RotatingTable ActiveTable => game ? game.rotatingTable : null;
-        public int EnemyCount => openOffice && openOffice.trappedRoomEmployee && !openOffice.trappedRoomEmployee.IsAlive
+        public int EnemyCount => ceoBoss ? 1 : openOffice && openOffice.trappedRoomEmployee && !openOffice.trappedRoomEmployee.IsAlive
             ? Mathf.Max(0, enemies.Length - 1) : enemies.Length;
         public int Remaining
         {
             get
             {
+                if (ceoBoss) return ceoBoss.Defeated ? 0 : 1;
                 int count = 0;
                 if (enemies != null)
                     foreach (var enemy in enemies)
@@ -66,7 +68,7 @@ namespace OrbCombat
                 return count;
             }
         }
-        public bool IsComplete => openOffice ? openOffice.Completed : EnemyCount > 0 && Remaining == 0;
+        public bool IsComplete => ceoBoss ? ceoBoss.Defeated : openOffice ? openOffice.Completed : EnemyCount > 0 && Remaining == 0;
 
         private bool HasClearedHR
         {
@@ -84,6 +86,7 @@ namespace OrbCombat
             if (enemies == null) enemies = new EnemyBase[0];
             if (blackHoles == null) blackHoles = new BlackHole[0];
             RefreshContactHazards();
+            if (ceoBoss) ceoBoss.Bind(gameManager);
             if (officeDoor) closedDoorPosition = officeDoor.localPosition;
             foreach (var enemy in enemies)
                 if (enemy && enemy.LaserAttack)
@@ -102,6 +105,7 @@ namespace OrbCombat
             if (lobby) lobby.ResetPuzzle();
             if (openOffice) openOffice.ResetPuzzle();
             game.orb.ResetState();
+            if (ceoBoss) ceoBoss.ResetFight();
             if (officeDoor) officeDoor.localPosition = closedDoorPosition;
             if (officeDoorLight) officeDoorLight.enabled = false;
             Physics.SyncTransforms();
@@ -198,10 +202,10 @@ namespace OrbCombat
             if (game.playerHealth.IsDead || IsComplete)
             {
                 string message = IsComplete
-                    ? (openOffice ? "Open Office cleared" : lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "HR Office cleared")
+                    ? (ceoBoss ? "CEO defeated" : openOffice ? "Open Office cleared" : lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "HR Office cleared")
                     : "Defeated";
                 string action = IsComplete && !string.IsNullOrEmpty(nextSceneName)
-                    ? (lobby ? "Enter - Open Office" : HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")
+                    ? (ceoBoss ? "Enter - Main Menu" : openOffice ? "Enter - CEO Office" : lobby ? "Enter - Open Office" : HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")
                     : "Press R to restart";
                 GUI.Box(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 25, 200, 50),
                     message + "\n" + action);

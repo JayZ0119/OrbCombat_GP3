@@ -37,6 +37,7 @@ namespace OrbCombat
         private LineRenderer aura;
         private Material auraMaterial;
         public bool IsBurstBusy => pendingShots > 0;
+        public bool IsReloading => recovery > 0f;
         public int RagePoints => rage;
         public int RageCapacity => rageRequired;
         public float RageTimeLeft => Mathf.Max(0f, rageArmedUntil - Time.time);
@@ -146,6 +147,12 @@ namespace OrbCombat
             }
         }
 
+        public void PrepareBossBurst()
+        {
+            recovery = 0f;
+            rage = rageRequired;
+        }
+
         public void TickRecovery(float dt) => recovery = Mathf.Max(0f, recovery - dt);
         public void TickFlight(float dt)
         {
@@ -176,10 +183,10 @@ namespace OrbCombat
             IsFlying = Banked = IsReturning = false;
         }
 
-        public bool TryRicochet()
+        public bool TryRicochet(bool allowBurst = false)
         {
             if (!IsFlying) return false;
-            if (IsBurstProjectile || Banked || IsReturning)
+            if ((IsBurstProjectile && !allowBurst) || Banked || IsReturning)
             {
                 EndFlight(false);
                 return false;

@@ -58,7 +58,7 @@ namespace OrbCombat
 
         private void FixedUpdate()
         {
-            if (!Started || playerHealth.IsDead) return;
+            if ((!Started && !level.ceoBoss) || playerHealth.IsDead) return;
             float dt = Time.fixedDeltaTime;
             level.UpdateOfficeDoor(dt);
             if (level.IsComplete) return;
@@ -80,6 +80,7 @@ namespace OrbCombat
 
             level.UpdateMeetingEntrance(player.transform.position);
             if (level.openOffice) level.openOffice.Tick(dt, player, level);
+            if (level.ceoBoss) level.ceoBoss.Tick(dt);
             foreach (var enemy in level.Enemies)
                 if (level.CanEngage(enemy))
                     enemy.Tick(dt, player, playerHealth, level);

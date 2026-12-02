@@ -26,9 +26,13 @@ namespace OrbCombat
             SyncVisuals();
         }
 
-        public bool TryDamage(int amount = 1)
+        public bool TryDamage(int amount = 1) => ApplyDamage(amount, false);
+
+        public bool TakeLaserDamage(int amount) => ApplyDamage(amount, true);
+
+        private bool ApplyDamage(int amount, bool ignoreImmunity)
         {
-            if (IsDead || immunity > 0f) return false;
+            if (IsDead || (!ignoreImmunity && immunity > 0f)) return false;
             CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
             immunity = immunitySeconds;
             return true;
