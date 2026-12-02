@@ -95,7 +95,7 @@ namespace OrbCombat
             Movement.Tick(dt, this, player, level);
             Physics.SyncTransforms();
 
-            if (level.CanEnemyDie(this) && level.IsInBlackHole(transform.position))
+            if ((level.RequiresTableKills || level.CanEnemyDie(this)) && level.IsInBlackHole(transform.position))
             {
                 BlackHole.PlayEatingSound();
                 EnteredBlackHole?.Invoke(this);

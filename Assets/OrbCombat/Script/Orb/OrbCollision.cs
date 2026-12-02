@@ -130,7 +130,8 @@ namespace OrbCombat
                 {
                     orb.RegisterRageHit();
                     RotatingTable table = level.ActiveTable;
-                    if (table && surface.collider == table.TableCollider)
+                    bool hitTable = table && surface.collider == table.TableCollider;
+                    if (hitTable)
                         table.OnOrbHit(surface, orb);
                     if (level.lobby && level.lobby.TryHitCrate(surface.collider, orb.Banked))
                     {
@@ -141,7 +142,7 @@ namespace OrbCombat
                     Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     orb.Direction = Vector3.Reflect(direction, normal);
                     visual.position += normal * 0.002f;
-                    WallBounced?.Invoke();
+                    if (!hitTable) WallBounced?.Invoke();
                 }
                 else
                 {

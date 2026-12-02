@@ -32,10 +32,20 @@ namespace OrbCombat
         private float turnRemaining;
         public BoxCollider TableCollider => tableCollider;
 
+        private AudioClip impactClip;
+        private AudioSource impactAudio;
+
         private void Awake()
         {
             if (!tableCollider) tableCollider = GetComponent<BoxCollider>();
             initialRotation = transform.rotation;
+            impactClip = Resources.Load<AudioClip>("OrbCombatPuzzleImpactLoud");
+            if (impactClip)
+            {
+                impactAudio = gameObject.AddComponent<AudioSource>();
+                impactAudio.playOnAwake = false;
+                impactAudio.spatialBlend = 0f;
+            }
         }
 
         public void ResetState()
@@ -49,6 +59,7 @@ namespace OrbCombat
 
         public void OnOrbHit(RaycastHit surface, OrbController orb)
         {
+            if (impactAudio) impactAudio.PlayOneShot(impactClip);
             float torque = Vector3.Cross(surface.point - transform.position, orb.Direction).y;
             if (!entrancePuzzle)
             {

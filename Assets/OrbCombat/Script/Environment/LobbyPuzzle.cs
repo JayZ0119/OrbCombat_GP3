@@ -22,6 +22,30 @@ namespace OrbCombat
         private Vector3 guardOffset, playerOffset;
         private bool carryPlayer;
         private float angle, destination;
+        private AudioSource doorAudio;
+
+        private AudioClip impactClip;
+        private AudioSource impactAudio;
+
+        private void Awake()
+        {
+            impactClip = Resources.Load<AudioClip>("OrbCombatPuzzleImpactLoud");
+            if (impactClip)
+            {
+                impactAudio = gameObject.AddComponent<AudioSource>();
+                impactAudio.playOnAwake = false;
+                impactAudio.spatialBlend = 0f;
+            }
+
+            AudioClip clip = Resources.Load<AudioClip>("OrbCombatRevolvingDoor");
+            if (!clip) return;
+
+            doorAudio = rotor.gameObject.AddComponent<AudioSource>();
+            doorAudio.playOnAwake = false;
+            doorAudio.spatialBlend = 0f;
+            doorAudio.volume = .55f;
+            doorAudio.clip = clip;
+        }
         private int securityExitStep;
         private static readonly Vector3 CrateStart = new Vector3(-2.65f, .46f, -1.04f);
         private static readonly Vector3 CrateEnd = CrateStart + Vector3.right * 1.2f;
@@ -58,6 +82,7 @@ namespace OrbCombat
             gateOpen = guardActive = guardHeld = guardExiting = guardDelivered = false;
             onPlate = plateTurnQueued = plateTurnedSinceCapture = carryPlayer = false;
             angle = destination = 0f;
+            if (doorAudio) doorAudio.Stop();
             securityExitStep = 0;
             rotor.rotation = Quaternion.identity;
             gate.gameObject.SetActive(true);
@@ -74,6 +99,8 @@ namespace OrbCombat
 
         public bool TryHitCrate(Collider surface, bool banked)
         {
+            if (surface != crateCollider) return false;
+            if (impactAudio) impactAudio.PlayOneShot(impactClip);
             if (!IsLockedCrate(surface)) return false;
             crateWasHit = true;
             if (!crateSliding)
@@ -177,6 +204,7 @@ namespace OrbCombat
         {
             if (Turning || guardExiting) return;
             destination = angle + delta;
+            if (doorAudio) doorAudio.Play();
             carryPlayer = InCompartment(player.transform.position);
             if (carryPlayer)
             {
