@@ -11,13 +11,16 @@ namespace OrbCombat
         [Min(0.1f)] public float rotationSpeed = 150f;
         [Header("Meeting entrance puzzle")]
         [SerializeField] private bool entrancePuzzle;
-        [SerializeField, Range(0.5f, 0.95f)] private float endZoneStart = 0.65f;
+        [SerializeField, Range(0.15f, 0.95f)] private float endZoneStart = 0.28f;
         private const int AllThreeShots = 7;
         private const float WobbleAngle = 2f;
+        private const float ImpactPause = 0.08f;
 
         private Quaternion initialRotation;
         private float angleFromStart;
         private float openDirection;
+        private float startOpeningAt;
+        private float restingAngle;
         private float wobbleTarget;
         private float wobbleUntil;
         private float hintUntil;
@@ -25,7 +28,6 @@ namespace OrbCombat
         private int trackedBurst;
         private int leftHits, rightHits, countedShots;
         public bool IsOpen { get; private set; }
-        public bool PuzzleLocked => entrancePuzzle && !IsOpen;
         private float turnRemaining;
         public BoxCollider TableCollider => tableCollider;
 
@@ -40,6 +42,7 @@ namespace OrbCombat
             transform.rotation = initialRotation;
             turnRemaining = angleFromStart = openDirection = wobbleTarget = wobbleUntil = hintUntil = 0f;
             trackedBurst = leftHits = rightHits = countedShots = 0;
+            startOpeningAt = restingAngle = 0f;
             IsOpen = false;
         }
 
@@ -58,13 +61,14 @@ namespace OrbCombat
             if (openDirection != 0f) return;
             float localX = transform.InverseTransformPoint(surface.point).x - tableCollider.center.x;
             if (Mathf.Abs(localX) < tableCollider.size.x * 0.5f * endZoneStart ||
-                Mathf.Abs(Vector3.Dot(transform.forward, orb.Direction)) < 0.25f)
+                Mathf.Abs(torque) < 0.05f)
             {
-                impactHint = "Aim across the table at one of the marked ends.";
+                impactHint = "Aim a little left or right of the center pivot.";
                 hintUntil = Time.time + 1.6f;
                 return;
             }
 
+            int hitEnd = localX < 0f ? -1 : 1;
             float direction = Mathf.Sign(torque);
             if (orb.BurstSequence != 0)
             {
@@ -75,14 +79,19 @@ namespace OrbCombat
                 }
                 if ((countedShots & orb.BurstShotBit) != 0) return;
                 countedShots |= orb.BurstShotBit;
-                if (localX < 0f) leftHits |= orb.BurstShotBit;
+                if (hitEnd < 0) leftHits |= orb.BurstShotBit;
                 else rightHits |= orb.BurstShotBit;
                 if (leftHits == AllThreeShots || rightHits == AllThreeShots)
                 {
                     openDirection = direction;
+                    leftHits = rightHits = countedShots = 0;
+                    startOpeningAt = Time.time + ImpactPause;
+                    Camera camera = orb.Player.aimCamera ? orb.Player.aimCamera : Camera.main;
+                    if (camera && camera.TryGetComponent<TopDownCameraFollow>(out var follow))
+                        follow.TriggerShake();
                     return;
                 }
-                impactHint = "Land all three balls of one burst on the same end.";
+                impactHint = "Land all three shots on the same half of the table.";
             }
             else
                 impactHint = "It moved, then sprang back. Try a Rage burst at one end.";
@@ -95,35 +104,12 @@ namespace OrbCombat
         public string PuzzleHint(OrbController orb)
         {
             if (openDirection != 0f) return "The table is turning. Step clear of the ends.";
-            if (orb.RageArmed) return "Throw at either marked end.";
-            if (orb.RagePoints >= orb.RageCapacity) return "Rage ready. Press Space, then throw at one marked end.";
+            if (orb.RageArmed) return "Aim near either end and click to fire the Rage burst.";
+            if (orb.RagePoints >= orb.RageCapacity) return "Press Space to prepare a Rage burst.";
             if (Time.time < hintUntil) return impactHint;
-            return "Bounce shots off walls and the table to build Rage.\nTry hitting one of the marked ends.";
-        }
-
-        public void DrawTargets(Camera camera)
-        {
-            if (!camera || !PuzzleLocked || openDirection != 0f) return;
-            Color original = GUI.color;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 local = tableCollider.center + new Vector3(
-                    side * tableCollider.size.x * 0.41f, tableCollider.size.y * 0.54f, 0f);
-                Vector3 point = camera.WorldToScreenPoint(transform.TransformPoint(local));
-                if (point.z <= 0f) continue;
-                int hits = side < 0 ? leftHits : rightHits;
-                for (int shot = 0; shot < 3; shot++)
-                {
-                    bool lit = Time.time < hintUntil && (hits & (1 << shot)) != 0;
-                    GUI.color = Color.black;
-                    var mark = new Rect(point.x - 17f + shot * 12f, Screen.height - point.y - 5f, 10f, 10f);
-                    GUI.DrawTexture(mark, Texture2D.whiteTexture);
-                    GUI.color = lit ? new Color(1f, 0.43f, 0.08f)
-                        : new Color(1f, 0.92f, 0.57f, 0.84f + 0.16f * Mathf.Sin(Time.time * 5f));
-                    GUI.DrawTexture(new Rect(mark.x + 1f, mark.y + 1f, 8f, 8f), Texture2D.whiteTexture);
-                }
-            }
-            GUI.color = original;
+            return IsOpen
+                ? "Lure enemies to either side of the table.\nBuild Rage and land all three shots near the same end."
+                : "Bounce shots off walls and the table to build Rage.\nAim near either end of the table.";
         }
 
         public void Tick(float dt, LevelManager level, PlayerController player, OrbController orb)
@@ -132,11 +118,19 @@ namespace OrbCombat
             float speed = rotationSpeed;
             if (entrancePuzzle)
             {
-                float target = openDirection != 0f ? openDirection * rotationStep
-                    : Time.time < wobbleUntil ? wobbleTarget : 0f;
+                if (Time.time < startOpeningAt) return;
+                float target = restingAngle + (openDirection != 0f ? openDirection * rotationStep
+                    : Time.time < wobbleUntil ? wobbleTarget : 0f);
                 turnRemaining = target - angleFromStart;
                 if (openDirection == 0f) speed = 22f;
-                if (Mathf.Abs(turnRemaining) < 0.001f && openDirection != 0f) IsOpen = true;
+                else if (Mathf.Abs(turnRemaining) < 0.001f)
+                {
+                    // The encounter stays unlocked after the initial opening.
+                    IsOpen = true;
+                    restingAngle = angleFromStart = Mathf.Repeat(target, 360f);
+                    openDirection = 0f;
+                    wobbleUntil = 0f;
+                }
             }
             if (Mathf.Abs(turnRemaining) < 0.001f) return;
             float degrees = Mathf.Min(Mathf.Abs(turnRemaining), speed * dt);
@@ -148,11 +142,13 @@ namespace OrbCombat
             var actors = new List<Transform>();
             var radii = new List<float>();
             actors.Add(player.transform); radii.Add(player.collisionRadius);
+            var enemyActors = new Dictionary<Transform, EnemyBase>();
             foreach (var enemy in level.Enemies)
             {
                 if (!enemy || !enemy.IsAlive) continue;
                 actors.Add(enemy.transform);
                 radii.Add(enemy.Movement.collisionRadius);
+                enemyActors.Add(enemy.transform, enemy);
             }
             var orbActors = new Dictionary<Transform, OrbController>();
             foreach (var flying in orb.FlyingOrbs())
@@ -163,18 +159,29 @@ namespace OrbCombat
             }
 
             Vector3[] displacements = new Vector3[actors.Count];
+            bool lethalSweep = entrancePuzzle && openDirection != 0f;
+            var sweptEnemies = new List<EnemyBase>();
             for (int n = 0; n < steps; n++)
             {
                 Quaternion previous = transform.rotation;
                 transform.rotation = Quaternion.AngleAxis(angleFromStart + angle, Vector3.up) * initialRotation;
                 Physics.SyncTransforms();
                 bool clear = true;
+                sweptEnemies.Clear();
                 for (int j = 0; j < actors.Count; j++)
                 {
                     displacements[j] = Vector3.zero;
+                    enemyActors.TryGetValue(actors[j], out var enemy);
+                    if (enemy && !enemy.IsAlive) continue;
+                    if (orbActors.TryGetValue(actors[j], out var flyingOrb) && !flyingOrb.IsFlying) continue;
                     float radius = radii[j];
                     Vector3 center = CombatPhysics.At(actors[j].position, 0.55f);
                     Vector3 away = CombatPhysics.Flat(center - tableCollider.ClosestPoint(center));
+                    if (lethalSweep && enemy)
+                    {
+                        if (away.sqrMagnitude <= radius * radius) sweptEnemies.Add(enemy);
+                        continue;
+                    }
                     if (away.magnitude >= radius + 0.002f) continue;
                     if (away.sqrMagnitude < 0.000001f) { clear = false; break; }
                     Vector3 offset = away.normalized * (radius + 0.004f - away.magnitude);
@@ -193,6 +200,13 @@ namespace OrbCombat
                     turnRemaining = 0f;
                     return;
                 }
+                foreach (var enemy in sweptEnemies)
+                {
+                    Vector3 radial = CombatPhysics.Flat(enemy.transform.position - transform.position);
+                    Vector3 sweepDirection = Mathf.Sign(angle) * Vector3.Cross(Vector3.up, radial).normalized;
+                    enemy.DieFromTable(sweepDirection);
+                }
+
                 angleFromStart += angle;
                 turnRemaining -= angle;
                 if (Mathf.Abs(turnRemaining) < 0.001f) turnRemaining = 0f;
@@ -209,8 +223,8 @@ namespace OrbCombat
                         flying.DeflectFromTable(offset.normalized);
                     else
                     {
-                        var enemy = actors[j].GetComponent<EnemyBase>();
-                        if (enemy) enemy.Movement.ApplyImpulse(kick);
+                        if (enemyActors.TryGetValue(actors[j], out var enemy))
+                            enemy.Movement.ApplyImpulse(kick);
                     }
                 }
                 Physics.SyncTransforms();

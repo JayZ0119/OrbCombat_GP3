@@ -98,8 +98,8 @@ namespace OrbCombat
             rageRoot.gameObject.SetActive(alive);
             if (!alive) return;
             int filled = Mathf.FloorToInt(10f * orb.RagePoints / Mathf.Max(1, orb.RageCapacity));
-            rageLabel.text = orb.RageArmed ? orb.RageTimeLeft.ToString("0.0") + "s" : filled >= 10 ? "SPACE" : "RAGE";
-            Color active = orb.RageArmed ? new Color(1f,.35f,.05f) : new Color(1f,.73f,.16f);
+            rageLabel.text = orb.RageArmed ? $"{orb.RageTimeLeft:0.0}s" : orb.IsBurstBusy ? "BURST" : filled >= 10 ? "SPACE" : "RAGE";
+            Color active = new Color(1f,.73f,.16f);
             for (int i = 0; i < 10; i++)
                 rageCells[i].color = i < filled ? active : new Color(.25f,.28f,.34f);
         }
@@ -108,6 +108,11 @@ namespace OrbCombat
         {
             if (rounded) Destroy(rounded);
             if (roundedTexture) Destroy(roundedTexture);
+        }
+
+        public void HideReloadStatus()
+        {
+            if (reloadStatus) reloadStatus.enabled = false;
         }
 
         public void UpdateReload(

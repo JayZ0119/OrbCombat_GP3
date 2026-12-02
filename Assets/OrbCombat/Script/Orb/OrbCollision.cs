@@ -10,6 +10,86 @@ namespace OrbCombat
         public event System.Action EnemyStruck;
         public void Bind(OrbController controller) => orb = controller;
 
+        private float FindImpact(Vector3 origin, Vector3 direction, float distance, float hand,
+                                 out RaycastHit surface, out float wall, out float mouth,
+                                 out EnemyBase struckEnemy)
+        {
+            var level = orb.Level;
+            wall = CombatPhysics.Wall(origin, direction, distance, orb.Radius, level.Walls, out surface)
+                ? surface.distance : float.PositiveInfinity;
+
+            mouth = float.PositiveInfinity;
+            foreach (var hole in level.blackHoles)
+                if (hole) mouth = Mathf.Min(mouth, CombatPhysics.CircleEntry(
+                    origin, hole.transform.position, direction, hole.EffectiveRadius, true));
+
+            float nearest = Mathf.Min(wall, Mathf.Min(mouth, hand));
+            struckEnemy = null;
+            foreach (var enemy in level.Enemies)
+            {
+                if (!level.CanEngage(enemy)) continue;
+                float hitDistance = CombatPhysics.CircleEntry(origin, enemy.transform.position,
+                    direction, 0.78f, false);
+                if (hitDistance >= nearest) continue;
+                nearest = hitDistance;
+                struckEnemy = enemy;
+            }
+            return nearest;
+        }
+
+        public void DrawAimPreview(Camera camera)
+        {
+            if (!orb || !orb.Level || !orb.Player) return;
+            const float previewRange = 48f;
+            Vector3 origin = CombatPhysics.At(orb.Player.transform.position, 0.7f);
+            Vector3 direction = orb.Player.Aim;
+            float first = FindImpact(origin, direction, previewRange, float.PositiveInfinity,
+                out var surface, out float wall, out _, out var enemy);
+            Vector3 end = origin + direction * Mathf.Min(first, previewRange);
+            Color originalColor = GUI.color;
+            GUI.color = new Color(0.67f, 0.92f, 1f, 0.88f);
+            DrawPreviewSegment(camera, origin, end, false);
+
+            if (!orb.RageArmed && !enemy && first == wall && wall < previewRange)
+            {
+                Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
+                Vector3 reflected = Vector3.Reflect(direction, normal);
+                Vector3 bounceStart = end + normal * 0.002f;
+                float second = FindImpact(bounceStart, reflected, previewRange, float.PositiveInfinity,
+                    out _, out _, out _, out _);
+                GUI.color = new Color(1f, 0.78f, 0.32f, 0.9f);
+                DrawPreviewSegment(camera, end, bounceStart + reflected * Mathf.Min(second, previewRange), true);
+            }
+
+            GUI.color = originalColor;
+        }
+
+        private static void DrawPreviewSegment(Camera camera, Vector3 from, Vector3 to, bool dashed)
+        {
+            Vector3 a = camera.WorldToScreenPoint(from);
+            Vector3 b = camera.WorldToScreenPoint(to);
+            if (a.z <= 0f || b.z <= 0f) return;
+
+            Vector2 start = new Vector2(a.x, Screen.height - a.y);
+            Vector2 delta = new Vector2(b.x - a.x, a.y - b.y);
+            float length = delta.magnitude;
+            if (length < 2f) return;
+
+            Matrix4x4 originalMatrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, start);
+            if (dashed)
+            {
+                const float dashLength = 9f;
+                const float spacing = 15f;
+                for (float offset = 0f; offset < length; offset += spacing)
+                    GUI.DrawTexture(new Rect(start.x + offset, start.y - 1f,
+                        Mathf.Min(dashLength, length - offset), 2f), Texture2D.whiteTexture);
+            }
+            else
+                GUI.DrawTexture(new Rect(start.x, start.y - 1f, length, 2f), Texture2D.whiteTexture);
+            GUI.matrix = originalMatrix;
+        }
+
         public void Tick(float dt)
         {
             if (!orb || !orb.Visual || !orb.Level || !orb.Player) return;
@@ -23,37 +103,16 @@ namespace OrbCombat
                 float travel = speed * dt;
                 Vector3 direction = orb.Direction;
 
-                float wall = CombatPhysics.Wall(visual.position, direction, travel,
-                    orb.Radius, level.Walls, out var surface) ? surface.distance : float.PositiveInfinity;
-
-                float mouth = float.PositiveInfinity;
-                foreach (var hole in level.blackHoles)
-                    if (hole) mouth = Mathf.Min(mouth,
-                        CombatPhysics.CircleEntry(visual.position, hole.transform.position,
-                            direction, hole.EffectiveRadius, true));
-
                 float hand = orb.IsReturning
                     ? CombatPhysics.CircleEntry(visual.position, orb.Player.transform.position,
                         direction, 0.35f, true)
                     : float.PositiveInfinity;
-                float nearest = Mathf.Min(wall, Mathf.Min(mouth, hand));
-                EnemyBase struckEnemy = null;
-                foreach (var enemy in level.Enemies)
-                {
-                    if (!level.CombatActive || !enemy || !enemy.IsAlive) continue;
-                    float distance = CombatPhysics.CircleEntry(visual.position,
-                        enemy.transform.position, direction, 0.78f, false);
-                    if (distance < nearest)
-                    {
-                        nearest = distance;
-                        struckEnemy = enemy;
-                    }
-                }
+                float nearest = FindImpact(visual.position, direction, travel, hand,
+                    out var surface, out float wall, out float mouth, out var struckEnemy);
 
                 visual.position += direction * Mathf.Min(nearest, travel);
                 if (nearest > travel) break;
                 dt -= nearest / speed;
-                orb.IsReturning = false;
 
                 if (struckEnemy)
                 {
@@ -61,29 +120,27 @@ namespace OrbCombat
                     Vector3 normal = CombatPhysics.Flat(visual.position - struckEnemy.transform.position).normalized;
                     if (normal.sqrMagnitude < 0.01f) normal = -direction;
                     float power = orb.Banked ? orb.BankKnockback : orb.DirectKnockback;
-                    struckEnemy.Movement.ApplyImpulse(-normal * power);
-                    if (struckEnemy.Chase) struckEnemy.Chase.OnOrbHit();
-                    orb.Direction = Vector3.Reflect(direction, normal);
-                    visual.position += normal * 0.002f;
-                    orb.Banked = false;
+                    struckEnemy.TakeOrbHit(-normal * power);
+                    orb.EndFlight(!orb.Banked && !orb.IsReturning);
                     EnemyStruck?.Invoke();
+                    return;
                 }
                 else if (nearest == wall)
                 {
                     orb.RegisterRageHit();
-                    Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     RotatingTable table = level.ActiveTable;
                     if (table && surface.collider == table.TableCollider)
                         table.OnOrbHit(surface, orb);
+                    if (!orb.TryRicochet()) return;
+                    Vector3 normal = CombatPhysics.Flat(surface.normal).normalized;
                     orb.Direction = Vector3.Reflect(direction, normal);
                     visual.position += normal * 0.002f;
-                    orb.Banked = true;
                     WallBounced?.Invoke();
                 }
                 else
                 {
                     if (nearest == mouth) BlackHole.PlayEatingSound();
-                    orb.EndFlight(nearest == mouth);
+                    orb.EndFlight(false);
                     return;
                 }
             }

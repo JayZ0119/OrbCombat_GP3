@@ -24,6 +24,11 @@ public class CombatHUDConnector : MonoBehaviour
         {
             orbController = FindFirstObjectByType<OrbController>();
         }
+        if (combatHUD != null && orbController != null)
+        {
+            combatHUD.HideReloadStatus();
+        }
+
     }
 
     private void LateUpdate()
@@ -36,24 +41,10 @@ public class CombatHUDConnector : MonoBehaviour
             combatHUD.UpdateHP(playerHealth.CurrentHealth);
         }
 
-        // Update orb status UI
+        // Update rage UI
         if (orbController != null)
         {
             combatHUD.UpdateRage(orbController, playerHealth == null || !playerHealth.IsDead);
-            bool flying = orbController.IsFlying;
-
-            bool returning =
-                flying && orbController.IsReturning;
-
-            bool recovering =
-                orbController.Visual != null &&
-                !orbController.Visual.gameObject.activeSelf;
-
-            combatHUD.UpdateReload(
-                flying,
-                returning,
-                recovering ? 1f : 0f
-            );
         }
     }
 }

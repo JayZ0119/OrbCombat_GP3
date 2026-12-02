@@ -57,6 +57,8 @@ namespace OrbCombat
                 return; // Being hit temporarily overrides autonomous movement.
             }
 
+            if (enemy.IsStunned) return;
+
             if (enemy.Chase && enemy.Chase.IsChasing)
             {
                 Vector3 next = enemy.Chase.NextWaypoint(transform.position, player.transform.position, level);

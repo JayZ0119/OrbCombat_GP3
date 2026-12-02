@@ -26,9 +26,13 @@ namespace OrbCombat
         [SerializeField, Min(0.1f)] private float officeDoorSpeed = 8f;
         private Vector3 closedDoorPosition;
         [SerializeField] private Transform meetingCombatEntrance;
+        [SerializeField] private EnemyBase meetingEntranceEnemy;
         private bool meetingCombatStarted;
 
         public bool CombatActive => !meetingCombatEntrance || meetingCombatStarted;
+
+        public bool CanEngage(EnemyBase enemy) =>
+            enemy && enemy.IsAlive && (CombatActive || enemy == meetingEntranceEnemy);
 
         public void UpdateMeetingEntrance(Vector3 playerPosition)
         {
@@ -155,12 +159,11 @@ namespace OrbCombat
                 : "WASD move   /   Left click throw   /   Right click recall   /   R restart\nBank shots off walls and desks. Push enemies into a CEO mouth.";
             if (meetingCombatEntrance && ActiveTable && !game.playerHealth.IsDead && !IsComplete)
             {
-                string objective = CombatActive ? "Push the enemies into the CEO mouths."
-                    : ActiveTable.IsOpen ? "The passage is open. Enter the meeting room."
+                string objective = !CombatActive && ActiveTable.IsOpen
+                    ? "Enter the meeting room and lure enemies to the table."
                     : ActiveTable.PuzzleHint(game.orb);
                 float width = Mathf.Min(480f, Screen.width - 24f);
                 GUI.Box(new Rect((Screen.width - width) * .5f, Screen.height - 103, width, 42), objective);
-                ActiveTable.DrawTargets(game.player.aimCamera ? game.player.aimCamera : Camera.main);
             }
             if (officeDoor)
             {
