@@ -18,7 +18,6 @@ namespace OrbCombat
         private ContactHazard[] contactHazards = new ContactHazard[0];
         public Collider reboundScreen;
         public LobbyPuzzle lobby;
-        public bool CanChargeOrb => HasRotatingTable || lobby;
 
         [Header("HR / Open Office entrance")]
         [SerializeField] private EnemyBase[] hrEnemies = new EnemyBase[0];
@@ -161,9 +160,8 @@ namespace OrbCombat
             if (!game || !game.playerHealth || enemies == null) return;
             GUI.Box(new Rect(12, 10, 365, 28),
                 $"{roomName}     Health {game.playerHealth.CurrentHealth}/{game.playerHealth.MaxHealth}     Enemies {Remaining}/{EnemyCount}");
-            string help = CanChargeOrb
-                ? "WASD move   /   Hold left to charge, release to throw   /   RMB recall\nR restart"
-                : "WASD move   /   Left click throw   /   Right click recall   /   R restart\nBank shots off walls and desks. Push enemies into a CEO mouth.";
+            string help = "WASD move   /   Left click throw   /   Right click recall   /   R restart\n"
+                + "Bank shots for stronger knockback.";
             if (meetingCombatEntrance && ActiveTable && !game.playerHealth.IsDead && !IsComplete)
             {
                 string objective = !CombatActive && ActiveTable.IsOpen
@@ -191,7 +189,7 @@ namespace OrbCombat
             if (game.playerHealth.IsDead || IsComplete)
             {
                 string message = IsComplete
-                    ? (lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "Heavy throw unlocked!")
+                    ? (lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "HR Office cleared")
                     : "Defeated";
                 string action = IsComplete && !string.IsNullOrEmpty(nextSceneName)
                     ? (HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")

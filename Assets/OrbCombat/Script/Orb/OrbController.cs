@@ -15,7 +15,6 @@ namespace OrbCombat
         public Renderer orbRenderer;
         [Header("Shot tuning - uses the existing project's OrbTuning")]
         public OrbTuning tuning = new OrbTuning();
-        [Min(0.1f)] public float chargeSeconds = 0.65f;
         [Min(0.1f)] public float throwSpeed = 10f;
         [Min(0.1f)] public float recallSpeed = 15f;
         [FormerlySerializedAs("enemyHitReloadSeconds")]
@@ -52,11 +51,12 @@ namespace OrbCombat
         private LevelManager level;
         private PlayerController player;
         private MaterialPropertyBlock tint;
-        private float charge;
         private float recovery;
-        private bool charging;
         private bool leftHand;
         private OrbReloadIndicator reloadIndicator;
+        private Renderer[] visibleOrbMeshes;
+        private TrailRenderer ricochetTrail;
+        private Material ricochetTrailMaterial;
 
         public bool IsFlying { get; private set; }
         public bool IsReturning { get; set; }
@@ -84,6 +84,9 @@ namespace OrbCombat
             player = currentPlayer;
             if (!collision) collision = GetComponent<OrbCollision>();
             if (collision) collision.Bind(this);
+            if (orbVisual && orbVisual.gameObject == gameObject)
+                visibleOrbMeshes = System.Array.FindAll(
+                    orbVisual.GetComponentsInChildren<Renderer>(true), mesh => mesh.enabled);
         }
 
         public void ResetState()
@@ -93,8 +96,8 @@ namespace OrbCombat
             rageArmedUntil = 0f;
             burstSequence = BurstShotBit = 0;
             if (aura) aura.enabled = false;
-            charge = recovery = 0f;
-            charging = leftHand = IsFlying = IsReturning = Banked = Heavy = false;
+            recovery = 0f;
+            leftHand = IsFlying = IsReturning = Banked = Heavy = false;
             Direction = Vector3.right;
             SyncVisuals();
         }
@@ -111,15 +114,14 @@ namespace OrbCombat
 
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame &&
-                rage >= rageRequired && !RageArmed && !IsBurstBusy)
+                recovery <= 0f && rage >= rageRequired && !RageArmed && !IsBurstBusy)
             {
                 rageArmedUntil = Time.time + RagePrepareSeconds;
-                charging = false;
                 game.BeginAction();
             }
 
             if (IsFlying && mouse.rightButton.wasPressedThisFrame) IsReturning = true;
-            if (RageArmed && mouse.leftButton.wasPressedThisFrame)
+            if (recovery <= 0f && RageArmed && mouse.leftButton.wasPressedThisFrame)
             {
                 rageArmedUntil = 0f;
                 rage = 0;
@@ -132,20 +134,9 @@ namespace OrbCombat
             }
 
             bool throwPressed = mouse.leftButton.wasPressedThisFrame && !IsFlying && !IsBurstBusy && recovery <= 0f;
-            bool canCharge = level.CanChargeOrb;
-
-            if (canCharge && throwPressed)
+            if (throwPressed)
             {
-                charging = true;
-                charge = 0f;
-                game.BeginAction();
-            }
-            if (charging && mouse.leftButton.isPressed) charge += Time.deltaTime;
-
-            if (canCharge ? charging && mouse.leftButton.wasReleasedThisFrame : throwPressed)
-            {
-                Heavy = charging && charge >= chargeSeconds;
-                charging = false;
+                Heavy = false;
                 IsFlying = true;
                 IsReturning = Banked = leftHand = false;
                 orbVisual.position = CombatPhysics.At(player.transform.position, 0.7f);
@@ -207,12 +198,22 @@ namespace OrbCombat
         public void SyncVisuals()
         {
             if (!orbVisual || !player) return;
-            if (!IsBurstProjectile) UpdateAura();
+            if (!IsBurstProjectile)
+            {
+                UpdateAura();
+                UpdateRicochetTrail(IsFlying && Banked);
+            }
             if (!IsFlying)
                 orbVisual.position = CombatPhysics.At(player.transform.position + player.Aim * 0.48f, 0.7f);
             if (aimMarker)
                 aimMarker.position = CombatPhysics.At(player.transform.position + player.Aim * 0.85f, 0.45f);
-            orbVisual.gameObject.SetActive(recovery <= 0f && (IsFlying || !IsBurstBusy));
+            bool showOrb = recovery <= 0f && (IsFlying || !IsBurstBusy);
+            // Scene orbs can share the controller's GameObject. Keep its UI callbacks alive.
+            if (orbVisual.gameObject != gameObject)
+                orbVisual.gameObject.SetActive(showOrb);
+            else if (visibleOrbMeshes != null)
+                foreach (Renderer mesh in visibleOrbMeshes)
+                    if (mesh) mesh.enabled = showOrb;
             if (orbRenderer)
             {
                 Color color = IsBurstProjectile && IsFlying ? new Color(1f, 0.45f, 0.08f) : Heavy && IsFlying ? Color.magenta
@@ -307,8 +308,52 @@ namespace OrbCombat
             }
         }
 
+        private void UpdateRicochetTrail(bool show)
+        {
+            if (!show)
+            {
+                if (ricochetTrail && ricochetTrail.emitting)
+                {
+                    ricochetTrail.emitting = false;
+                    ricochetTrail.Clear();
+                }
+                return;
+            }
+
+            if (!ricochetTrail)
+            {
+                var shader = Shader.Find("Sprites/Default");
+                if (!shader) return;
+
+                // Keep the trail out of the cup hierarchy so burst shots do not clone it.
+                var effect = new GameObject("Ricochet cup trail");
+                effect.transform.position = orbVisual.position;
+                ricochetTrail = effect.AddComponent<TrailRenderer>();
+                ricochetTrail.emitting = false;
+                ricochetTrailMaterial = new Material(shader);
+                ricochetTrail.sharedMaterial = ricochetTrailMaterial;
+                ricochetTrail.time = .17f;
+                ricochetTrail.minVertexDistance = .035f;
+                ricochetTrail.startWidth = .28f;
+                ricochetTrail.endWidth = 0f;
+                ricochetTrail.startColor = new Color(1f, .87f, .28f, 1f);
+                ricochetTrail.endColor = new Color(1f, .45f, .04f, 0f);
+                ricochetTrail.numCapVertices = 4;
+                ricochetTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ricochetTrail.receiveShadows = false;
+            }
+
+            ricochetTrail.transform.position = orbVisual.position;
+            if (!ricochetTrail.emitting)
+            {
+                ricochetTrail.Clear();
+                ricochetTrail.emitting = true;
+            }
+        }
+
         public void StopRageEffects()
         {
+            UpdateRicochetTrail(false);
             ClearExtras();
             if (aura) aura.enabled = false;
         }
@@ -318,6 +363,8 @@ namespace OrbCombat
             ClearExtras();
             if (aura) Destroy(aura.gameObject);
             if (auraMaterial) Destroy(auraMaterial);
+            if (ricochetTrail) Destroy(ricochetTrail.gameObject);
+            if (ricochetTrailMaterial) Destroy(ricochetTrailMaterial);
             if (reloadIndicator != null) reloadIndicator.Destroy();
         }
 
@@ -329,21 +376,8 @@ namespace OrbCombat
             if (!camera) return;
 
             bool reloading = recovery > 0f;
-            if (collision && (RageArmed || (!reloading && !IsFlying && !IsBurstBusy)))
+            if (collision && (!reloading && (RageArmed || (!IsFlying && !IsBurstBusy))))
                 collision.DrawAimPreview(camera);
-
-            if (reloading || !level.CanChargeOrb || !charging) return;
-            Vector3 screen = camera.WorldToScreenPoint(player.transform.position);
-            if (screen.z <= 0f) return;
-
-            Color saved = GUI.color;
-            Vector2 origin = new Vector2(screen.x + 12f, Screen.height - screen.y - 17f);
-            GUI.color = Color.black;
-            GUI.DrawTexture(new Rect(origin.x, origin.y, 46f, 8f), Texture2D.whiteTexture);
-            GUI.color = charge >= chargeSeconds ? Color.yellow : Color.cyan;
-            GUI.DrawTexture(new Rect(origin.x + 1f, origin.y + 1f,
-                44f * Mathf.Clamp01(charge / chargeSeconds), 6f), Texture2D.whiteTexture);
-            GUI.color = saved;
         }
 
         private void LateUpdate()
@@ -368,6 +402,7 @@ namespace OrbCombat
 
         private void OnDisable()
         {
+            UpdateRicochetTrail(false);
             if (reloadIndicator != null) reloadIndicator.Hide();
         }
     }

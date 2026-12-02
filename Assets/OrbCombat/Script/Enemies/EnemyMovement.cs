@@ -75,8 +75,11 @@ namespace OrbCombat
                 Vector3 target = level.lobby ? level.lobby.ChaseTarget(enemy, player.transform.position)
                     : player.transform.position;
                 Vector3 next = enemy.Chase.NextWaypoint(transform.position, target, level);
-                Vector3 direction = CombatPhysics.Flat(next - transform.position).normalized;
-                CombatPhysics.Move(transform, direction * (enemy.Chase.moveSpeed * dt), collisionRadius, level.Walls);
+                Vector3 delta = CombatPhysics.Flat(next - transform.position);
+                Vector3 step = level.lobby
+                    ? Vector3.ClampMagnitude(delta, enemy.Chase.moveSpeed * dt)
+                    : delta.normalized * (enemy.Chase.moveSpeed * dt);
+                CombatPhysics.Move(transform, step, collisionRadius, level.Walls);
             }
             else if (enemy.Patrol)
             {

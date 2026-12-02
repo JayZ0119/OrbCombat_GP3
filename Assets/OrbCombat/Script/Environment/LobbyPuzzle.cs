@@ -18,6 +18,7 @@ namespace OrbCombat
         private static readonly Vector3 SouthSeat = new Vector3(2f, 0f, -1.35f);
         private static readonly Vector3 LobbyArrival = new Vector3(5.05f, 0f, 0f);
         private bool gateOpen, guardActive, guardHeld, guardExiting, guardDelivered;
+        private bool lobbyGuardAlerted;
         private bool onPlate, plateTurnQueued, plateTurnedSinceCapture;
         private Vector3 guardOffset, playerOffset;
         private bool carryPlayer;
@@ -79,6 +80,7 @@ namespace OrbCombat
 
         public void ResetPuzzle()
         {
+            lobbyGuardAlerted = false;
             gateOpen = guardActive = guardHeld = guardExiting = guardDelivered = false;
             onPlate = plateTurnQueued = plateTurnedSinceCapture = carryPlayer = false;
             angle = destination = 0f;
@@ -145,9 +147,16 @@ namespace OrbCombat
 
         public Vector3 ChaseTarget(EnemyBase enemy, Vector3 playerPosition)
         {
-            if (enemy == lobbyGuard && playerPosition.x < 4.75f) return lobbyGuard.SpawnPosition;
+            bool playerAtLobbyDoor = playerPosition.x >= 3.15f && Mathf.Abs(playerPosition.z) < .8f;
+            bool playerInLobby = playerPosition.x >= 4.35f;
+            if (enemy == lobbyGuard)
+            {
+                lobbyGuardAlerted |= playerInLobby || playerAtLobbyDoor;
+                if (!lobbyGuardAlerted) return lobbyGuard.SpawnPosition;
+                return playerInLobby || playerAtLobbyDoor ? playerPosition : LobbyArrival;
+            }
             if (enemy != securityGuard) return playerPosition;
-            if (guardDelivered) return playerPosition.x >= 4.75f ? playerPosition : LobbyArrival;
+            if (guardDelivered) return playerInLobby || playerAtLobbyDoor ? playerPosition : LobbyArrival;
             if (guardExiting) return LobbyArrival;
             // Once the player's inside the door or across the partition, approach through the south opening.
             if (playerPosition.x > 4.35f || InCompartment(playerPosition))
