@@ -173,13 +173,15 @@ namespace OrbCombat
             originalTableCollider.enabled = false;
 
             Transform[] points = game.level.routePoints;
-            for (int i = 0; i < points.Length; i++)
+            if (points.Length > 0)
             {
-                Transform point = points[i];
-                Vector3 spokes = CombatPhysics.Flat(point.position - tableCenter);
                 float angle = Mathf.PI / points.Length;
                 float waypointRadius = (tableRadius + BodyRadius + .18f) / Mathf.Cos(angle);
-                point.position = CombatPhysics.At(tableCenter, point.position.y) + spokes.normalized * waypointRadius;
+                foreach (Transform point in points)
+                {
+                    Vector3 spoke = CombatPhysics.Flat(point.position - tableCenter);
+                    point.position = CombatPhysics.At(tableCenter, point.position.y) + spoke.normalized * waypointRadius;
+                }
             }
             Physics.SyncTransforms();
         }
@@ -368,18 +370,16 @@ namespace OrbCombat
                 new Vector3(.68f, .11f, .49f), tracking ? trackingPaper : central ? gold : paper);
             Shape(item, "Stack of documents", PrimitiveType.Cube, new Vector3(0f, .53f, 0f),
                 new Vector3(.82f, .37f, .76f), shirt);
-            {
-                Color pathColor = tracking ? Danger : Color.white;
-                var trail = item.gameObject.AddComponent<TrailRenderer>();
-                trail.sharedMaterial = lines;
-                trail.time = .19f;
-                trail.startWidth = .19f;
-                trail.endWidth = .025f;
-                trail.startColor = pathColor;
-                pathColor.a = 0f;
-                trail.endColor = pathColor;
-                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            Color pathColor = tracking ? Danger : Color.white;
+            var trail = item.gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = lines;
+            trail.time = .19f;
+            trail.startWidth = .19f;
+            trail.endWidth = .025f;
+            trail.startColor = pathColor;
+            pathColor.a = 0f;
+            trail.endColor = pathColor;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             folders.Add(new Folder
             {
                 Visual = item, Direction = direction, Tracking = tracking,

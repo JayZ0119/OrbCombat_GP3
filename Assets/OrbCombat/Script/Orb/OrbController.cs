@@ -205,11 +205,7 @@ namespace OrbCombat
         public void SyncVisuals()
         {
             if (!orbVisual || !player) return;
-            if (!IsBurstProjectile)
-            {
-                UpdateAura();
-
-            }
+            if (!IsBurstProjectile) UpdateAura();
             UpdateRicochetTrail(IsFlying && (Banked || IsBurstProjectile));
             if (!IsFlying)
                 orbVisual.position = CombatPhysics.At(player.transform.position + player.Aim * 0.48f, 0.7f);

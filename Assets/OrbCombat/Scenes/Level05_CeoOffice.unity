@@ -35009,7 +35009,7 @@ MonoBehaviour:
   orb: {fileID: 1185653397}
   collision: {fileID: 1185653398}
   level: {fileID: 901102}
-  throwSound: {fileID: 8300000, guid: 5eb9ede59c16422c93271df53251aa3, type: 3}
+  throwSound: {fileID: 8300000, guid: 7f7e456a51d75153920cb7e9682bb0d1, type: 3}
   firstWallBounce: {fileID: 8300000, guid: 173e06dfecdafa349907f2f331f6a7a0, type: 3}
   secondWallBounce: {fileID: 8300000, guid: 6a67f1dc9dcf52a448a0d129eb1a33b0, type: 3}
   thirdAndLaterWallBounce: {fileID: 8300000, guid: a7c708bd39bb9f841b3d0ca50d42fe6e, type: 3}

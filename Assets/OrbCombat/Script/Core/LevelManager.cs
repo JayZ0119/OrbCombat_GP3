@@ -11,18 +11,18 @@ namespace OrbCombat
         public string roomName = "HR / Open Office";
         public string nextSceneName = "Level02_MeetingRoom";
         public LayerMask walls;
-        public EnemyBase[] enemies = new EnemyBase[0];
-        public BlackHole[] blackHoles = new BlackHole[0];
-        public Transform[] routePoints = new Transform[0];
+        public EnemyBase[] enemies = System.Array.Empty<EnemyBase>();
+        public BlackHole[] blackHoles = System.Array.Empty<BlackHole>();
+        public Transform[] routePoints = System.Array.Empty<Transform>();
         // Cached per-object hazard components, discovered when the level is bound.
-        private ContactHazard[] contactHazards = new ContactHazard[0];
+        private ContactHazard[] contactHazards = System.Array.Empty<ContactHazard>();
         public Collider reboundScreen;
         public LobbyPuzzle lobby;
         public OpenOfficePuzzle openOffice;
         public CeoBoss ceoBoss;
 
         [Header("HR / Open Office entrance")]
-        [SerializeField] private EnemyBase[] hrEnemies = new EnemyBase[0];
+        [SerializeField] private EnemyBase[] hrEnemies = System.Array.Empty<EnemyBase>();
         [SerializeField] private Transform officeDoor;
         [SerializeField] private Light officeDoorLight;
         [SerializeField, Min(0.1f)] private float officeDoorLift = 2.4f;
@@ -54,8 +54,16 @@ namespace OrbCombat
             (!lobby || enemy != lobby.securityGuard || lobby.GuardDelivered);
         public bool HasRotatingTable => game && game.rotatingTable;
         public RotatingTable ActiveTable => game ? game.rotatingTable : null;
-        public int EnemyCount => ceoBoss ? 1 : openOffice && openOffice.trappedRoomEmployee && !openOffice.trappedRoomEmployee.IsAlive
-            ? Mathf.Max(0, enemies.Length - 1) : enemies.Length;
+        public int EnemyCount
+        {
+            get
+            {
+                if (ceoBoss) return 1;
+                if (openOffice && openOffice.trappedRoomEmployee && !openOffice.trappedRoomEmployee.IsAlive)
+                    return Mathf.Max(0, enemies.Length - 1);
+                return enemies.Length;
+            }
+        }
         public int Remaining
         {
             get
@@ -83,8 +91,8 @@ namespace OrbCombat
         public void Bind(GameManager gameManager)
         {
             game = gameManager;
-            if (enemies == null) enemies = new EnemyBase[0];
-            if (blackHoles == null) blackHoles = new BlackHole[0];
+            enemies ??= System.Array.Empty<EnemyBase>();
+            blackHoles ??= System.Array.Empty<BlackHole>();
             RefreshContactHazards();
             if (ceoBoss) ceoBoss.Bind(gameManager);
             if (officeDoor) closedDoorPosition = officeDoor.localPosition;
