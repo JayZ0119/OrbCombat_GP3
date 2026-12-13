@@ -135,7 +135,6 @@ namespace OrbCombat
                     if (consumed)
                     {
                         orb.EndFlight(!orb.Banked && !orb.IsReturning && orb.BurstSequence == 0);
-                        EnemyStruck?.Invoke();
                     }
                     else WallBounced?.Invoke();
                     return;
@@ -158,12 +157,18 @@ namespace OrbCombat
                     bool hitTable = table && surface.collider == table.TableCollider;
                     if (hitTable)
                         table.OnOrbHit(surface, orb);
-                    if (level.lobby && level.lobby.TryHitCrate(surface.collider, orb.Banked))
+                    if (level.lobby && level.lobby.TryHitCrate(surface.collider, orb))
                     {
                         orb.EndFlight(false);
                         return;
                     }
                     if (level.openOffice && level.openOffice.HitProp(surface.collider, orb))
+                    {
+                        orb.EndFlight(false);
+                        return;
+                    }
+                    if (level.ceoBoss) level.ceoBoss.HitTable(surface, orb);
+                    if (!surface.collider.gameObject.activeInHierarchy)
                     {
                         orb.EndFlight(false);
                         return;

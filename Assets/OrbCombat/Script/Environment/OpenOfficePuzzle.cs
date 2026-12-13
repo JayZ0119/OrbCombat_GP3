@@ -6,16 +6,20 @@ namespace OrbCombat
     public sealed class OpenOfficePuzzle : MonoBehaviour
     {
         public BoxCollider desk;
-        public Collider pillar;
+        public BoxCollider pillar;
         public Collider debris;
         public Transform[] fragments;
+        public Mesh deskMesh;
+        public Material deskMaterial;
         public Transform resetButton;
         public EnemyBase trappedRoomEmployee;
         public GameObject exitGate;
         public Renderer deskIndicator;
         public Renderer pillarIndicator;
 
-        private static readonly Vector3 DeskStart = new Vector3(-3.45f, .43f, 3.0f);
+        private static readonly Vector3 DeskStart = new Vector3(-3f, .43f, 1f);
+        private static readonly Quaternion DeskOpenRotation = Quaternion.Euler(0f, 90f, 0f);
+        private PuzzleObjectCue hingeCue, outerCue;
         private static readonly Color Ready = new Color(.25f, .86f, .48f);
         private bool employeeTrappedInside;
         private float respawn;
@@ -24,12 +28,12 @@ namespace OrbCombat
         private GUIStyle respawnCueStyle;
         private int exitChoice;
         private bool leavingOffice;
-        private Vector3 deskTarget;
-        private Quaternion deskRotation;
-        private float resetTimer, wobbleTimer, collapseTimer;
-        private const int FullBurstMask = 0b111;
+        private float wobbleTimer, turnProgress;
+        private int deskHits, leftEndHits, rightEndHits;
         private int pillarBurstSequence, pillarBurstHits;
-        private bool deskSealed, pillarSealed, discovered, playerInside, completed;
+        private float collapseTimer;
+        private const int FullBurstMask = 0b111;
+        private bool requestedReset, deskSealed, outerSealed, discovered, playerInside, completed;
         private MaterialPropertyBlock tint;
         private Vector3 lastSeenPlayer;
         private bool hasSeenPlayer, sawPlayerLastTick;
@@ -42,11 +46,14 @@ namespace OrbCombat
         private LineRenderer resetHalo;
         private Material haloMaterial;
         private GUIStyle resetPrompt;
-        private bool restorePillar;
-        private const string ResetPrompt = "Press E to reset desk and wooden barrier";
+        private const string ResetPrompt = "Press E to reset the desk and crate";
 
         private void Awake()
         {
+            desk.transform.localScale = new Vector3(2.46f, .86f, .26f);
+            PuzzleObjectCue.FitDesk(desk, deskMesh, deskMaterial);
+            hingeCue = PuzzleObjectCue.Attach(desk);
+            outerCue = PuzzleObjectCue.Attach(pillar, fullBox: true);
             var shader = Shader.Find("Sprites/Default");
             if (shader && resetButton)
             {
@@ -96,19 +103,9 @@ namespace OrbCombat
 
         public void ResetPuzzle()
         {
-            completed = discovered = deskSealed = pillarSealed = false;
-            resetTimer = wobbleTimer = collapseTimer = 0f;
-            pillarBurstSequence = pillarBurstHits = 0;
-            restorePillar = false;
+            completed = discovered = false;
             if (trappedRoomEmployee) trappedRoomEmployee.gameObject.SetActive(false);
-            deskTarget = DeskStart;
-            deskRotation = Quaternion.identity;
-            desk.transform.SetPositionAndRotation(DeskStart, deskRotation);
-            desk.gameObject.SetActive(true);
-            SetDeskVisual(true);
-            pillar.gameObject.SetActive(true);
-            debris.gameObject.SetActive(false);
-            foreach (Transform fragment in fragments) fragment.gameObject.SetActive(false);
+            RestoreDesks();
             exitGate.SetActive(true);
             respawn = 0f;
             employeeTrappedInside = false;
@@ -125,66 +122,68 @@ namespace OrbCombat
             tint ??= new MaterialPropertyBlock();
             tint.SetColor("_BaseColor", deskSealed ? Ready : new Color(.95f, .67f, .24f));
             deskIndicator.SetPropertyBlock(tint);
-            tint.SetColor("_BaseColor", pillarSealed ? Ready : new Color(.95f, .67f, .24f));
+            tint.SetColor("_BaseColor", outerSealed ? Ready : new Color(.95f, .67f, .24f));
             pillarIndicator.SetPropertyBlock(tint);
         }
 
         public bool HitProp(Collider surface, OrbController orb)
         {
-            if (surface == pillar)
-            {
-                if (impactSource) impactSource.PlayOneShot(impactClip);
-                if (orb.BurstSequence == 0 || pillarBurstHits == FullBurstMask) return true;
-                if (pillarBurstSequence != orb.BurstSequence)
-                {
-                    pillarBurstSequence = orb.BurstSequence;
-                    pillarBurstHits = 0;
-                }
-                pillarBurstHits |= orb.BurstShotBit;
-                if (pillarBurstHits == FullBurstMask)
-                {
-                    collapseTimer = .70f;
-                    pillar.gameObject.SetActive(false);
-                    foreach (Transform fragment in fragments) fragment.gameObject.SetActive(true);
-                }
-                return true;
-            }
-            if (surface != desk) return false;
+            if (surface != desk && surface != pillar) return false;
             if (impactSource) impactSource.PlayOneShot(impactClip);
-            if (resetTimer > 0f) return true;
-            if (!orb.Banked)
+            if (requestedReset) return true;
+            if (surface == desk)
             {
-                wobbleTimer = .22f;
+                if (!deskSealed && deskHits < 3)
+                {
+                    float end = desk.transform.InverseTransformPoint(orb.Visual.position).x;
+                    if (orb.BurstSequence != 0 && Mathf.Abs(end) >= .14f)
+                    {
+                        if (end < 0f) leftEndHits++;
+                        else rightEndHits++;
+                        deskHits = Mathf.Max(leftEndHits, rightEndHits);
+                    }
+                    hingeCue.Set(deskHits);
+                    if (deskHits < 3) wobbleTimer = .18f;
+                }
                 return true;
             }
-            wobbleTimer = 0f;
-            Vector3 contact = desk.transform.InverseTransformPoint(orb.Visual.position);
-            float edge = Mathf.Clamp(contact.x * 2f, -1f, 1f);
-            Vector3 direction = CombatPhysics.Flat(orb.Direction).normalized;
-            float push = Mathf.Lerp(.30f, .20f, Mathf.Abs(edge));
-            float yaw = Mathf.Clamp(Vector3.Cross(desk.transform.right * edge, direction).y * 10f, -10f, 10f);
-            deskTarget = desk.transform.position + direction * push;
-            deskRotation = Quaternion.Euler(0f, desk.transform.eulerAngles.y + yaw, 0f);
+
+            if (orb.BurstSequence == 0 || pillarBurstHits == FullBurstMask) return true;
+            if (pillarBurstSequence != orb.BurstSequence)
+            {
+                pillarBurstSequence = orb.BurstSequence;
+                pillarBurstHits = 0;
+            }
+            pillarBurstHits |= orb.BurstShotBit;
+            if (pillarBurstHits == FullBurstMask)
+            {
+                collapseTimer = .70f;
+                pillar.gameObject.SetActive(false);
+                foreach (Transform fragment in fragments) fragment.gameObject.SetActive(true);
+            }
+            outerCue.Set(pillarBurstHits);
             return true;
         }
 
-        private bool DeskFits(Vector3 position, Quaternion rotation, LevelManager level)
+        private static bool TouchesActor(BoxCollider box, Vector3 position, Quaternion rotation,
+            Vector3 actor, float radius)
         {
-            Vector3 half = desk.transform.lossyScale * .5f;
-            Vector3 size = new Vector3(half.x - .012f, half.y - .012f, half.z - .012f);
-            foreach (Collider overlap in Physics.OverlapBox(position, size, rotation,
-                level.Walls, QueryTriggerInteraction.Ignore))
-                if (overlap != desk) return false;
-            return position.x > -6.75f && position.x < 3.75f && position.z >= 1.43f && position.z < 6.2f;
+            Vector3 local = Quaternion.Inverse(rotation) * CombatPhysics.Flat(actor - position);
+            Vector3 half = Vector3.Scale(box.size, box.transform.lossyScale) * .5f;
+            float dx = Mathf.Max(0f, Mathf.Abs(local.x) - half.x);
+            float dz = Mathf.Max(0f, Mathf.Abs(local.z) - half.z);
+            return dx * dx + dz * dz < radius * radius;
         }
 
-        private bool DeskTouchesActor(Vector3 position, Quaternion rotation, Transform actor, float radius)
+        private static bool ActorInDesk(BoxCollider box, Vector3 point, Quaternion rotation,
+            PlayerController player, LevelManager level)
         {
-            Vector3 p = Quaternion.Inverse(rotation) * CombatPhysics.Flat(actor.position - position);
-            Vector3 size = desk.transform.lossyScale * .5f;
-            float dx = Mathf.Max(0f, Mathf.Abs(p.x) - size.x);
-            float dz = Mathf.Max(0f, Mathf.Abs(p.z) - size.z);
-            return dx * dx + dz * dz < radius * radius;
+            if (TouchesActor(box, point, rotation, player.transform.position, player.collisionRadius)) return true;
+            foreach (EnemyBase enemy in level.Enemies)
+                if (enemy && enemy.IsAlive &&
+                    TouchesActor(box, point, rotation, enemy.transform.position, enemy.Movement.collisionRadius))
+                    return true;
+            return false;
         }
 
         private bool NearReset(Transform player)
@@ -198,16 +197,7 @@ namespace OrbCombat
             resetPlayer = player;
             if (Keyboard.current?.eKey.wasPressedThisFrame != true || !NearReset(player.transform)) return;
 
-            ResetDesk();
-            pillarSealed = false;
-            pillarBurstSequence = pillarBurstHits = 0;
-            collapseTimer = 0f;
-            debris.gameObject.SetActive(false);
-            foreach (Transform fragment in fragments) fragment.gameObject.SetActive(false);
-            restorePillar = !pillar.gameObject.activeSelf;
-            exitGate.SetActive(true);
-            UpdateIndicators();
-            Physics.SyncTransforms();
+            requestedReset = true;
         }
 
         private void Update()
@@ -272,133 +262,55 @@ namespace OrbCombat
             if (haloMaterial) Destroy(haloMaterial);
         }
 
-        private void SetDeskVisual(bool show)
+        private void RestoreDesks()
         {
-            foreach (Renderer mesh in desk.GetComponentsInChildren<Renderer>(true))
-                if (mesh.gameObject != desk.gameObject) mesh.enabled = show;
-        }
-
-        private bool OccupiesPillar(Vector3 point, float radius)
-        {
-            Vector3 delta = CombatPhysics.Flat(point - pillar.transform.position);
-            return delta.sqrMagnitude < (radius + .42f) * (radius + .42f);
-        }
-
-        private void ResetDesk()
-        {
-            deskSealed = false;
-            resetTimer = .60f;
-            wobbleTimer = 0f;
+            requestedReset = deskSealed = outerSealed = false;
+            deskHits = leftEndHits = rightEndHits = 0;
+            wobbleTimer = turnProgress = 0f;
+            desk.transform.SetPositionAndRotation(DeskStart, DeskOpenRotation);
+            pillarBurstSequence = pillarBurstHits = 0;
+            collapseTimer = 0f;
+            pillar.gameObject.SetActive(true);
+            debris.gameObject.SetActive(false);
+            foreach (Transform fragment in fragments) fragment.gameObject.SetActive(false);
+            hingeCue.Set(0);
+            outerCue.Set(0);
             UpdateIndicators();
-        }
-
-        private void TickDesk(float dt, PlayerController player, LevelManager level)
-        {
-            if (resetTimer > 0f)
-            {
-                resetTimer = Mathf.Max(0f, resetTimer - dt);
-                SetDeskVisual(resetTimer <= 0f || Mathf.FloorToInt(resetTimer * 18f) % 2 == 0);
-                if (resetTimer > 0f || DeskTouchesActor(DeskStart, Quaternion.identity, player.transform, .45f))
-                {
-                    if (resetTimer <= 0f) resetTimer = .06f;
-                    return;
-                }
-                foreach (var enemy in level.Enemies)
-                {
-                    if (enemy.IsAlive && DeskTouchesActor(DeskStart, Quaternion.identity, enemy.transform, .5f))
-                    {
-                        resetTimer = .06f;
-                        return;
-                    }
-                }
-                deskTarget = DeskStart;
-                deskRotation = Quaternion.identity;
-                desk.transform.SetPositionAndRotation(DeskStart, deskRotation);
-                Physics.SyncTransforms();
-                return;
-            }
-
-            if (wobbleTimer > 0f)
-            {
-                wobbleTimer = Mathf.Max(0f, wobbleTimer - dt);
-                float shake = Mathf.Sin(wobbleTimer * 70f) * wobbleTimer * 12f;
-                desk.transform.rotation = deskRotation * Quaternion.Euler(0f, shake, 0f);
-                return;
-            }
-            Vector3 current = desk.transform.position;
-            if (deskTarget == current && Quaternion.Angle(desk.transform.rotation, deskRotation) < .05f) return;
-
-            Vector3 step = Vector3.MoveTowards(current, deskTarget, 3.2f * dt);
-            Quaternion turn = Quaternion.RotateTowards(desk.transform.rotation, deskRotation, 115f * dt);
-            bool fits = DeskFits(step, turn, level);
-            if (!fits)
-            {
-                // Permit sliding along the obstruction when the original impact is diagonal.
-                Quaternion unchanged = desk.transform.rotation;
-                Vector3 x = new Vector3(step.x, current.y, current.z);
-                Vector3 z = new Vector3(current.x, current.y, step.z);
-                // Near the doorway a rotation can collide even when translation is clear.
-                // Try moving without rotation before discarding the hit.
-                if (step != current && DeskFits(step, unchanged, level)) turn = unchanged;
-                else if (x != current && DeskFits(x, unchanged, level)) { step = x; turn = unchanged; }
-                else if (z != current && DeskFits(z, unchanged, level)) { step = z; turn = unchanged; }
-                else if (DeskFits(current, turn, level) && Quaternion.Angle(turn, unchanged) > .05f)
-                    step = current;
-                else
-                {
-                    deskTarget = current;
-                    deskRotation = desk.transform.rotation;
-                    return;
-                }
-            }
-            if (step != current && Quaternion.Angle(turn, desk.transform.rotation) < .01f &&
-                Quaternion.Angle(deskRotation, turn) > .05f)
-                deskRotation = turn;
-            if (DeskTouchesActor(step, turn, player.transform, player.collisionRadius))
-            {
-                deskTarget = current;
-                deskRotation = desk.transform.rotation;
-                return;
-            }
-            foreach (var enemy in level.Enemies)
-                if (enemy.IsAlive && DeskTouchesActor(step, turn, enemy.transform, enemy.Movement.collisionRadius))
-                    return;
-            desk.transform.SetPositionAndRotation(step, turn);
             Physics.SyncTransforms();
         }
 
-        private bool DeskBlocksDoor(float radius)
+        private void TickDesks(float dt, PlayerController player, LevelManager level)
         {
-            // The desk seals the route when an actor cannot fit between it and either jamb.
-            // Match the south glass divider bounds baked into the Level 04 scene.
-            const float leftJamb = -3.75f;
-            const float rightJamb = -2.25f;
-            const float dividerFront = 1.08f;
-            Vector3 center = desk.bounds.center;
-            float gap = radius * 2f;
-            if (Mathf.Abs(center.x + 3f) > 2.5f || center.z > dividerFront + gap + 1.2f)
-                return false;
+            if (requestedReset &&
+                !ActorInDesk(desk, DeskStart, DeskOpenRotation, player, level) &&
+                !ActorInDesk(pillar, pillar.transform.position, pillar.transform.rotation, player, level))
+                RestoreDesks();
 
-            Vector3 halfSize = desk.size * .5f;
-            float leftGapSq = float.PositiveInfinity;
-            float rightGapSq = float.PositiveInfinity;
-            for (int x = -1; x <= 1; x += 2)
-            for (int z = -1; z <= 1; z += 2)
+            if (deskHits == 3 && !deskSealed)
             {
-                Vector3 corner = desk.transform.TransformPoint(desk.center +
-                    new Vector3(x * halfSize.x, 0f, z * halfSize.z));
-                float frontGap = Mathf.Max(0f, corner.z - dividerFront);
-                float leftGap = Mathf.Max(0f, corner.x - leftJamb);
-                float rightGap = Mathf.Max(0f, rightJamb - corner.x);
-                leftGapSq = Mathf.Min(leftGapSq, leftGap * leftGap + frontGap * frontGap);
-                rightGapSq = Mathf.Min(rightGapSq, rightGap * rightGap + frontGap * frontGap);
+                float next = Mathf.MoveTowards(turnProgress, 1f, dt * 1.55f);
+                Quaternion rotation = Quaternion.Slerp(DeskOpenRotation, Quaternion.identity, next);
+                if (!ActorInDesk(desk, DeskStart, rotation, player, level))
+                {
+                    turnProgress = next;
+                    desk.transform.rotation = rotation;
+                    deskSealed = next >= 1f;
+                    if (deskSealed)
+                    {
+                        hingeCue.Set(3, true);
+                        UpdateIndicators();
+                    }
+                }
+            }
+            else if (wobbleTimer > 0f)
+            {
+                wobbleTimer = Mathf.Max(0f, wobbleTimer - dt);
+                desk.transform.rotation = DeskOpenRotation *
+                    Quaternion.Euler(0f, Mathf.Sin(wobbleTimer * 75f) * wobbleTimer * 18f, 0f);
             }
 
-            Vector3 leftCorner = new Vector3(leftJamb, center.y, dividerFront);
-            Vector3 rightCorner = new Vector3(rightJamb, center.y, dividerFront);
-            leftGapSq = Mathf.Min(leftGapSq, (desk.ClosestPoint(leftCorner) - leftCorner).sqrMagnitude);
-            rightGapSq = Mathf.Min(rightGapSq, (desk.ClosestPoint(rightCorner) - rightCorner).sqrMagnitude);
-            return leftGapSq < gap * gap && rightGapSq < gap * gap;
+            TickPillar(dt, player, level);
+            Physics.SyncTransforms();
         }
 
         private void TickPillar(float dt, PlayerController player, LevelManager level)
@@ -428,7 +340,7 @@ namespace OrbCombat
                     return;
                 }
             debris.gameObject.SetActive(true);
-            pillarSealed = true;
+            outerSealed = true;
             UpdateIndicators();
             Physics.SyncTransforms();
         }
@@ -451,11 +363,11 @@ namespace OrbCombat
                 leavingOffice = false;
                 return false;
             }
-            if (deskSealed && pillarSealed) { leavingOffice = false; return false; }
+            if (deskSealed && outerSealed) { leavingOffice = false; return false; }
 
-            int route = deskSealed ? 1 : pillarSealed ? 0 : exitChoice;
+            int route = deskSealed ? 1 : outerSealed ? 0 : exitChoice;
             Vector3 target = route == 0
-                ? new Vector3(-3f, .55f, -.15f)
+                ? new Vector3(p.x < -3f ? -3.75f : -2.25f, .55f, -.35f)
                 : new Vector3(6.15f, .55f, 4.1f);
             Vector3 waypoint = enemy.Chase.NextWaypoint(p, target, level);
             Vector3 move = Vector3.ClampMagnitude(CombatPhysics.Flat(waypoint - p), 2.6f * dt);
@@ -472,7 +384,7 @@ namespace OrbCombat
         public void ChaseWithCover(EnemyBase enemy, PlayerController player, LevelManager level, float dt)
         {
             Vector3 p = enemy.transform.position;
-            if (deskSealed && pillarSealed && Inside(p) && !Inside(player.transform.position)) return;
+            if (deskSealed && outerSealed && Inside(p) && !Inside(player.transform.position)) return;
             Vector3 target = player.transform.position;
             Vector3 towardPlayer = CombatPhysics.Flat(target - p);
             bool visible = !Physics.Linecast(
@@ -536,27 +448,8 @@ namespace OrbCombat
         public void Tick(float dt, PlayerController player, LevelManager level)
         {
             playerInside = Inside(player.transform.position);
-            if (restorePillar && !OccupiesPillar(player.transform.position, player.collisionRadius) &&
-                (!level.Enemies[0].IsAlive || !OccupiesPillar(level.Enemies[0].transform.position,
-                    level.Enemies[0].Movement.collisionRadius)))
-            {
-                restorePillar = false;
-                pillar.gameObject.SetActive(true);
-                Physics.SyncTransforms();
-            }
-            TickDesk(dt, player, level);
-            if (resetTimer <= 0f && wobbleTimer <= 0f)
-            {
-                float radius = Mathf.Min(player.collisionRadius, level.Enemies[0].Movement.collisionRadius);
-                bool blocked = DeskBlocksDoor(radius);
-                if (blocked != deskSealed)
-                {
-                    deskSealed = blocked;
-                    UpdateIndicators();
-                }
-            }
-            TickPillar(dt, player, level);
-            bool bothSealed = deskSealed && pillarSealed;
+            TickDesks(dt, player, level);
+            bool bothSealed = deskSealed && outerSealed;
             EnemyBase enemy = level.Enemies[0];
             employeeTrappedInside = bothSealed && enemy.IsAlive && Inside(enemy.transform.position);
             if (exitGate.activeSelf == bothSealed)
@@ -586,14 +479,14 @@ namespace OrbCombat
 
         public string Objective(Vector3 playerPosition)
         {
-            if (deskSealed && pillarSealed && Inside(playerPosition))
-                return "Trapped! Bank a shot into the desk to reopen a gap.";
+            if (deskSealed && outerSealed && Inside(playerPosition))
+                return "Trapped! Press R to restart.";
             if (employeeTrappedInside)
-                return "Employee trapped inside. Reopen a gap and lure them out.";
-            if (deskSealed && pillarSealed) return "Both openings blocked. Defeat the remaining employee.";
-            if (deskSealed) return "Fill the meter, press Space, then land a triple shot on the wooden barrier.";
-            if (pillarSealed) return "Bank a shot into the desk to block the other opening.";
-            if (discovered) return "Bank shots move the desk. Land a triple shot on the wooden barrier.";
+                return "Employee trapped inside. Use the reset button to reopen a gap.";
+            if (deskSealed && outerSealed) return "Both openings blocked. Defeat the remaining employee.";
+            if (deskSealed) return "Hit the crate with all three Rage shots to block the side opening.";
+            if (outerSealed) return "Land three Rage hits at the same end of the hinged desk.";
+            if (discovered) return "Land three Rage hits at the same end of the inner desk. Use a Rage burst to topple the crate.";
             return "Use the CEO mouth to defeat the employee.";
         }
     }

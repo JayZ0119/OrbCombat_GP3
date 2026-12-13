@@ -33,6 +33,7 @@ namespace OrbCombat
         private int burstSequence;
         public int BurstSequence => IsBurstProjectile ? burstSequence : 0;
         public int BurstShotBit { get; private set; }
+        internal bool ChargedCeoDesk { get; set; }
         private readonly List<OrbController> extras = new List<OrbController>();
         private LineRenderer aura;
         private Material auraMaterial;
@@ -138,6 +139,7 @@ namespace OrbCombat
             if (throwPressed)
             {
                 Heavy = false;
+                ChargedCeoDesk = false;
                 IsFlying = true;
                 IsReturning = Banked = leftHand = false;
                 orbVisual.position = CombatPhysics.At(player.transform.position, 0.7f);

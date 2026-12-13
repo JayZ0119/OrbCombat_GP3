@@ -13,7 +13,14 @@ namespace OrbCombat
         public Transform elevatorDoor;
         public Transform rotor;
         public Transform lobbyPlate;
-        public Collider crateCollider;
+        public BoxCollider crateCollider;
+        public Mesh pressureDeskMesh;
+        public Material deskMaterial;
+        private PuzzleObjectCue deskCue;
+        private int deskHits;
+        private Vector3 closedGatePosition;
+        [SerializeField] private Light gateLight;
+        private bool gateLifting;
 
         private static readonly Vector3 SouthSeat = new Vector3(2f, 0f, -1.35f);
         private static readonly Vector3 LobbyArrival = new Vector3(5.05f, 0f, 0f);
@@ -30,6 +37,9 @@ namespace OrbCombat
 
         private void Awake()
         {
+            PuzzleObjectCue.FitDesk(crateCollider, pressureDeskMesh, deskMaterial);
+            deskCue = PuzzleObjectCue.Attach(crateCollider);
+            closedGatePosition = gate.localPosition;
             impactClip = Resources.Load<AudioClip>("OrbCombatPuzzleImpactLoud");
             if (impactClip)
             {
@@ -68,8 +78,8 @@ namespace OrbCombat
             get
             {
                 if (!gateOpen) return crateWasHit
-                    ? "A direct throw only shakes the crate. Try banking the orb off a wall."
-                    : "Try changing your angle and throwing through the slot.";
+                    ? "Land three Rage hits through the slot to slide the desk. Hits carry over."
+                    : "Build Rage, then shoot the marked desk through the slot.";
                 if (!guardActive) return "The shutter is open. Walk through security.";
 
                 if (guardDelivered) return "Use the CEO mouth to defeat the security guard.";
@@ -88,8 +98,13 @@ namespace OrbCombat
             securityExitStep = 0;
             rotor.rotation = Quaternion.identity;
             gate.gameObject.SetActive(true);
+            gate.localPosition = closedGatePosition;
+            gateLifting = false;
+            if (gateLight) gateLight.enabled = false;
             crateSliding = crateWasHit = false;
             crateWobble = 0f;
+            deskHits = 0;
+            deskCue.Set(0);
             crate.localPosition = CrateStart;
             crate.localRotation = Quaternion.identity;
             cratePlate.localPosition = new Vector3(-2.65f, 0.015f, -1.04f);
@@ -99,15 +114,15 @@ namespace OrbCombat
 
         public bool IsLockedCrate(Collider surface) => !gateOpen && surface == crateCollider;
 
-        public bool TryHitCrate(Collider surface, bool banked)
+        public bool TryHitCrate(Collider surface, OrbController orb)
         {
             if (surface != crateCollider) return false;
             if (impactAudio) impactAudio.PlayOneShot(impactClip);
             if (!IsLockedCrate(surface)) return false;
             crateWasHit = true;
-            if (!crateSliding)
+            if (!crateSliding && !gateLifting)
             {
-                if (banked)
+                if (orb.BurstSequence != 0 && ++deskHits >= 3)
                 {
                     crateSliding = true;
                     crateWobble = 0f;
@@ -117,21 +132,34 @@ namespace OrbCombat
                 {
                     crateWobble = CrateWobbleDuration;
                 }
+                deskCue.Set(deskHits);
             }
             return true;
         }
 
         private void UpdateCrate(float dt)
         {
+            if (gateLifting)
+            {
+                Vector3 raised = closedGatePosition + Vector3.up * 2.4f;
+                gate.localPosition = Vector3.MoveTowards(gate.localPosition, raised, 8f * dt);
+                if (gate.localPosition == raised)
+                {
+                    gateOpen = true;
+                    gateLifting = false;
+                }
+                Physics.SyncTransforms();
+            }
             if (crateSliding)
             {
                 crate.localPosition = Vector3.MoveTowards(crate.localPosition, CrateEnd, 6.5f * dt);
                 if (crate.localPosition == CrateEnd)
                 {
                     crateSliding = false;
-                    gateOpen = true;
+                    gateLifting = true;
+                    if (gateLight) gateLight.enabled = true;
+                    deskCue.Set(3, true);
                     cratePlate.localPosition += Vector3.up * .08f;
-                    gate.gameObject.SetActive(false);
                 }
                 Physics.SyncTransforms();
             }

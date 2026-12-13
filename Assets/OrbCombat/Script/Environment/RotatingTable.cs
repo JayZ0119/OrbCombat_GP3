@@ -12,7 +12,7 @@ namespace OrbCombat
         [Header("Meeting entrance puzzle")]
         [SerializeField] private bool entrancePuzzle;
         [SerializeField, Range(0.15f, 0.95f)] private float endZoneStart = 0.28f;
-        private const int AllThreeShots = 7;
+        private const int RequiredHits = 3;
         private const float WobbleAngle = 2f;
         private const float ImpactPause = 0.08f;
 
@@ -25,8 +25,8 @@ namespace OrbCombat
         private float wobbleUntil;
         private float hintUntil;
         private string impactHint;
-        private int trackedBurst;
-        private int leftHits, rightHits, countedShots;
+        private int leftHits, rightHits;
+        private PuzzleObjectCue cue;
         public bool IsOpen { get; private set; }
         public bool HasLethalSweep => entrancePuzzle;
         private float turnRemaining;
@@ -39,6 +39,7 @@ namespace OrbCombat
         {
             if (!tableCollider) tableCollider = GetComponent<BoxCollider>();
             initialRotation = transform.rotation;
+            if (entrancePuzzle && tableCollider) cue = PuzzleObjectCue.Attach(tableCollider);
             impactClip = Resources.Load<AudioClip>("OrbCombatPuzzleImpactLoud");
             if (impactClip)
             {
@@ -52,7 +53,8 @@ namespace OrbCombat
         {
             transform.rotation = initialRotation;
             turnRemaining = angleFromStart = openDirection = wobbleTarget = wobbleUntil = hintUntil = 0f;
-            trackedBurst = leftHits = rightHits = countedShots = 0;
+            leftHits = rightHits = 0;
+            if (cue) cue.Set(0);
             startOpeningAt = restingAngle = 0f;
             IsOpen = false;
         }
@@ -84,26 +86,21 @@ namespace OrbCombat
             float direction = Mathf.Sign(torque);
             if (orb.BurstSequence != 0)
             {
-                if (trackedBurst != orb.BurstSequence)
-                {
-                    trackedBurst = orb.BurstSequence;
-                    leftHits = rightHits = countedShots = 0;
-                }
-                if ((countedShots & orb.BurstShotBit) != 0) return;
-                countedShots |= orb.BurstShotBit;
-                if (hitEnd < 0) leftHits |= orb.BurstShotBit;
-                else rightHits |= orb.BurstShotBit;
-                if (leftHits == AllThreeShots || rightHits == AllThreeShots)
+                if (hitEnd < 0) leftHits++;
+                else rightHits++;
+                if (cue) cue.Set(Mathf.Max(leftHits, rightHits));
+                if (leftHits >= RequiredHits || rightHits >= RequiredHits)
                 {
                     openDirection = direction;
-                    leftHits = rightHits = countedShots = 0;
+                    leftHits = rightHits = 0;
+                    if (cue) cue.Set(RequiredHits, true);
                     startOpeningAt = Time.time + ImpactPause;
                     Camera camera = orb.Player.aimCamera ? orb.Player.aimCamera : Camera.main;
                     if (camera && camera.TryGetComponent<TopDownCameraFollow>(out var follow))
                         follow.TriggerShake();
                     return;
                 }
-                impactHint = "Land all three shots on the same half of the table.";
+                impactHint = "Land three Rage hits on the same half. Hits carry over.";
             }
             else
                 impactHint = "It moved, then sprang back. Try a Rage burst at one end.";
@@ -120,7 +117,7 @@ namespace OrbCombat
             if (orb.RagePoints >= orb.RageCapacity) return "Press Space to prepare a Rage burst.";
             if (Time.time < hintUntil) return impactHint;
             return IsOpen
-                ? "Lure enemies to either side of the table.\nBuild Rage and land all three shots near the same end."
+                ? "Lure enemies to either side of the table.\nLand three Rage hits near the same end."
                 : "Bounce shots off walls and the table to build Rage.\nAim near either end of the table.";
         }
 
@@ -142,6 +139,7 @@ namespace OrbCombat
                     restingAngle = angleFromStart = Mathf.Repeat(target, 360f);
                     openDirection = 0f;
                     wobbleUntil = 0f;
+                    if (cue) cue.Set(0);
                 }
             }
             if (Mathf.Abs(turnRemaining) < 0.001f) return;

@@ -6,19 +6,29 @@ namespace OrbCombat
     public sealed class CeoBoss : MonoBehaviour
     {
         public Transform head;
+        [SerializeField] private AudioClip backgroundMusic;
+        [SerializeField] private AudioClip impactSound;
+        [SerializeField] private AudioClip shieldBreakVoice;
+        private AudioSource combatAudio;
         public GameObject bodyPrefab;
         public MeshFilter roundTableMesh;
         public Collider originalTableCollider;
+        public Mesh rotatingDeskMesh;
+        public Material rotatingDeskMaterial;
         public bool Defeated => health <= 0;
 
-        private const int MaxHealth = 36;
+        private const int MaxHealth = 42;
+        private const int RoundTableHealth = 12;
+        private const int DeskSweepDamage = 8;
         private const int MaxShield = 4;
         private const float RecoverTime = 4f;
         private const float IntroTime = 2.2f;
         private const float BodyRadius = 1.02f;
         private const float FolderRadius = .38f;
         private const float SlamRadius = 2.65f;
-        private const float AttackRecoveryTime = 2.4f;
+        private const float AttackRecoveryTime = 2.8f;
+        private const float TrackingRecoveryTime = 7f;
+        private const float ThrowRange = 12.5f;
         private const float ShieldHitFlashTime = .65f;
         private const float LaserWarningTime = 2.4f;
         private const float LaserSweepTime = 5.6f;
@@ -64,6 +74,12 @@ namespace OrbCombat
         private Vector3 home, tableCenter;
         private float tableRadius;
         private Mesh tableCollisionMesh;
+        private Collider roundCover;
+        private BoxCollider rotatingDesk;
+        private PuzzleObjectCue rotatingCue;
+        private int roundHealth, leftDeskHits, rightDeskHits;
+        private float rotationRemaining, deskTurnDirection = 1f;
+        private bool deskHitBoss, deskKickedPlayer;
         private int health = MaxHealth, shield, attackCount;
         private float intro, stunned, windup, nextAttack, walk;
         private Attack attack;
@@ -74,6 +90,19 @@ namespace OrbCombat
         public void Bind(GameManager owner)
         {
             game = owner;
+            combatAudio = gameObject.AddComponent<AudioSource>();
+            combatAudio.playOnAwake = false;
+            combatAudio.spatialBlend = 0f;
+            if (backgroundMusic)
+            {
+                var music = gameObject.AddComponent<AudioSource>();
+                music.playOnAwake = false;
+                music.spatialBlend = 0f;
+                music.loop = true;
+                music.volume = .32f;
+                music.clip = backgroundMusic;
+                music.Play();
+            }
             home = transform.position;
             SetupRoundTable();
             var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
@@ -82,6 +111,7 @@ namespace OrbCombat
             paper = MakeMaterial(lit, new Color(.88f, .69f, .40f));
             trackingPaper = MakeMaterial(lit, new Color(1f, .15f, .22f));
             lines = MakeMaterial(Shader.Find("Sprites/Default"), Color.white);
+            SetupRotatingDesk();
 
             model = new GameObject("CEO character").transform;
             model.SetParent(transform, false);
@@ -171,6 +201,7 @@ namespace OrbCombat
             collider.convex = true;
             collider.sharedMesh = tableCollisionMesh;
             originalTableCollider.enabled = false;
+            roundCover = collider;
 
             Transform[] points = game.level.routePoints;
             if (points.Length > 0)
@@ -186,11 +217,144 @@ namespace OrbCombat
             Physics.SyncTransforms();
         }
 
+        private void SetupRotatingDesk()
+        {
+            var host = new GameObject("CEO rotating desk");
+            host.layer = originalTableCollider ? originalTableCollider.gameObject.layer : 2;
+            host.transform.position = new Vector3(5.58f, .55f, -1.25f);
+            rotatingDesk = host.AddComponent<BoxCollider>();
+            rotatingDesk.size = new Vector3(6.0f, 1.1f, 1.05f);
+            PuzzleObjectCue.FitDesk(rotatingDesk, rotatingDeskMesh, rotatingDeskMaterial);
+            rotatingCue = PuzzleObjectCue.Attach(rotatingDesk);
+
+            // Keep alternate routes available on both ends as the desk turns.
+            var routePoints = new List<Transform>(game.level.routePoints);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI * .25f;
+                var marker = new GameObject("Rotating desk route point").transform;
+                marker.SetParent(host.transform.parent, true);
+                marker.position = host.transform.position +
+                    new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 4.5f;
+                routePoints.Add(marker);
+            }
+            game.level.routePoints = routePoints.ToArray();
+        }
+
+        public void HitTable(RaycastHit impact, OrbController orb)
+        {
+            if (impact.collider == roundCover)
+            {
+                DamageCover(1);
+                return;
+            }
+            if (impact.collider != rotatingDesk || rotationRemaining > 0f ||
+                orb.BurstSequence == 0 || orb.Banked || orb.ChargedCeoDesk) return;
+
+            float end = rotatingDesk.transform.InverseTransformPoint(impact.point).x - rotatingDesk.center.x;
+            float endStart = rotatingDesk.size.x * .5f * .28f;
+            float torque = Vector3.Cross(impact.point - rotatingDesk.transform.position, orb.Direction).y;
+            if (Mathf.Abs(end) < endStart || Mathf.Abs(torque) < .05f) return;
+
+            orb.ChargedCeoDesk = true;
+            if (end < 0f) leftDeskHits++;
+            else rightDeskHits++;
+            int progress = Mathf.Max(leftDeskHits, rightDeskHits);
+            rotatingCue.Set(progress);
+            if (progress < 3) return;
+            leftDeskHits = rightDeskHits = 0;
+            deskTurnDirection = Mathf.Sign(torque);
+            rotationRemaining = 90f;
+            deskHitBoss = deskKickedPlayer = false;
+            rotatingCue.Set(3, true);
+        }
+
+        private void DamageCover(int damage)
+        {
+            if (!roundCover || roundHealth <= 0) return;
+            roundHealth = Mathf.Max(0, roundHealth - damage);
+            if (roundHealth > 0) return;
+            roundTableMesh.gameObject.SetActive(false);
+            roundCover.gameObject.SetActive(false);
+            Physics.SyncTransforms();
+        }
+
+        private void TickRotatingDesk(float dt)
+        {
+            if (rotationRemaining <= 0f) return;
+            float degrees = Mathf.Min(rotationRemaining, 300f * dt);
+            float tipRadius = rotatingDesk.size.x * .5f;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(degrees * Mathf.Deg2Rad * tipRadius / .08f));
+            float step = deskTurnDirection * degrees / steps;
+            Transform table = rotatingDesk.transform;
+            for (int i = 0; i < steps; i++)
+            {
+                table.Rotate(0f, step, 0f, Space.World);
+                Physics.SyncTransforms();
+                PushPlayerFromDesk(table);
+
+                Vector3 bossCenter = CombatPhysics.At(transform.position, table.position.y);
+                if (deskHitBoss || (rotatingDesk.ClosestPoint(bossCenter) - bossCenter).sqrMagnitude >
+                    BodyRadius * BodyRadius)
+                    continue;
+                deskHitBoss = true;
+                bool brokeShield = shield > 0;
+                if (brokeShield) Hit(shield);
+                Hit(DeskSweepDamage, playImpact: !brokeShield);
+            }
+            rotationRemaining -= degrees;
+            if (rotationRemaining <= 0f) rotatingCue.Set(0);
+        }
+
+        private void PushPlayerFromDesk(Transform table)
+        {
+            PlayerController player = game.player;
+            Vector3 center = CombatPhysics.At(player.transform.position, table.position.y);
+            Vector3 away = CombatPhysics.Flat(center - rotatingDesk.ClosestPoint(center));
+            float distance = away.magnitude;
+            if (distance >= player.collisionRadius) return;
+
+            Vector3 normal;
+            float clearance = player.collisionRadius - distance + .015f;
+            if (distance > .001f) normal = away / distance;
+            else
+            {
+                Vector3 local = table.InverseTransformPoint(center);
+                float halfDepth = rotatingDesk.size.z * .5f;
+                float side = Mathf.Abs(local.z) > .001f ? Mathf.Sign(local.z) : -deskTurnDirection * Mathf.Sign(local.x);
+                normal = table.forward * (side == 0f ? 1f : side);
+                clearance += Mathf.Max(0f, halfDepth - Mathf.Abs(local.z));
+            }
+
+            // Move against the room collision, with the sweeping desk itself temporarily excluded.
+            rotatingDesk.enabled = false;
+            CombatPhysics.Move(player.transform, normal * clearance, player.collisionRadius, game.level.Walls);
+            rotatingDesk.enabled = true;
+            Physics.SyncTransforms();
+            if (deskKickedPlayer) return;
+            deskKickedPlayer = true;
+            player.ApplyImpulse(normal * 2.6f);
+        }
+
         public void ResetFight()
         {
             if (!model) return;
             health = MaxHealth;
             shield = MaxShield;
+            roundHealth = RoundTableHealth;
+            leftDeskHits = rightDeskHits = 0;
+            rotationRemaining = 0f;
+            if (roundCover)
+            {
+                roundTableMesh.gameObject.SetActive(true);
+                roundCover.gameObject.SetActive(true);
+            }
+            if (rotatingDesk)
+            {
+                rotatingDesk.gameObject.SetActive(true);
+                rotatingDesk.transform.rotation = Quaternion.identity;
+                rotatingCue.Set(0);
+            }
             shieldHitUntil = 0f;
             shieldLost = 0;
             intro = IntroTime;
@@ -230,6 +394,8 @@ namespace OrbCombat
                 if (intro > 0f) return;
             }
 
+            TickRotatingDesk(dt);
+            if (Defeated) return;
             TickFolders(dt);
             if (Defeated) return;
             if (laser.enabled)
@@ -254,6 +420,13 @@ namespace OrbCombat
                 Pose(dt);
                 return;
             }
+            Vector3 toPlayer = CombatPhysics.Flat(playerPosition - transform.position);
+            bool clearShot = CanAttackPlayer(toPlayer, attack == Attack.Slam ? SlamRadius : ThrowRange);
+            if (attack != Attack.None && !clearShot)
+            {
+                CancelAttack();
+                nextAttack = Mathf.Max(nextAttack, .45f);
+            }
             if (attack != Attack.None)
             {
                 windup -= dt;
@@ -267,22 +440,23 @@ namespace OrbCombat
                 return;
             }
 
-            Vector3 player = game.player.transform.position;
-            Vector3 toPlayer = CombatPhysics.Flat(player - transform.position);
+            clearShot = CanAttackPlayer(toPlayer, ThrowRange);
             if (toPlayer.sqrMagnitude > .01f)
                 transform.rotation = Quaternion.LookRotation(-toPlayer);
-            if (attackCount > 0 && toPlayer.sqrMagnitude > 3.5f * 3.5f)
+            if (!clearShot || (attackCount > 0 && toPlayer.sqrMagnitude > 3.5f * 3.5f))
             {
-                Vector3 goal = EnemyChase.SafeWaypoint(transform.position, player, game.level, BodyRadius, 0f);
+                Vector3 goal = EnemyChase.SafeWaypoint(transform.position, playerPosition, game.level, BodyRadius, 0f);
                 Vector3 step = Vector3.ClampMagnitude(CombatPhysics.Flat(goal - transform.position), 2.1f * dt);
                 Vector3 previous = transform.position;
                 CombatPhysics.Move(transform, step, BodyRadius, game.level.Walls);
                 walk += (transform.position - previous).magnitude * 5f;
+                toPlayer = CombatPhysics.Flat(playerPosition - transform.position);
+                clearShot = CanAttackPlayer(toPlayer, ThrowRange);
             }
 
             nextAttack -= dt;
             bool punishReload = game.orb.IsReloading && trackingCooldown <= 0f && attackCount > 0;
-            if (nextAttack <= 0f)
+            if (nextAttack <= 0f && clearShot)
             {
                 Attack next = attackCount == 0 ? Attack.Folder :
                     punishReload ? Attack.Tracking :
@@ -293,15 +467,24 @@ namespace OrbCombat
             Pose(dt);
         }
 
+        private bool CanAttackPlayer(Vector3 direction, float range)
+        {
+            float distance = direction.magnitude;
+            return distance <= range && !CombatPhysics.Wall(
+                transform.position, direction, distance, .18f, game.level.Walls, out _);
+        }
+
         private void BeginAttack(Attack next, Vector3 direction)
         {
             attack = next;
             Vector3 predicted = next == Attack.Folder || next == Attack.Spread
                 ? direction + Vector3.ClampMagnitude(playerVelocity, 8f) * Mathf.Clamp(direction.magnitude / 10.8f, .12f, .48f)
                 : direction;
+            if (CombatPhysics.Wall(transform.position, predicted, predicted.magnitude, .18f, game.level.Walls, out _))
+                predicted = direction;
             attackDirection = predicted.sqrMagnitude > .01f ? predicted.normalized : Vector3.back;
-            windup = next == Attack.Slam ? .9f : next == Attack.Tracking ? .42f : .7f;
-            if (next == Attack.Tracking) trackingCooldown = 3f;
+            windup = next == Attack.Slam ? .9f : next == Attack.Tracking ? .62f : .7f;
+            if (next == Attack.Tracking) trackingCooldown = TrackingRecoveryTime;
             if (next == Attack.Slam)
                 Ring(warning, transform.position, SlamRadius, Danger, .085f);
             else
@@ -335,6 +518,7 @@ namespace OrbCombat
                 if (delta.sqrMagnitude <= SlamRadius * SlamRadius &&
                     !CombatPhysics.Wall(transform.position, delta, delta.magnitude, .12f, game.level.Walls, out _))
                     game.playerHealth.TryDamage();
+                SlamTable(roundCover);
             }
             else
             {
@@ -351,6 +535,14 @@ namespace OrbCombat
             nextAttack = AttackRecoveryTime;
             releasePose = .25f;
             CancelAttack();
+        }
+
+        private void SlamTable(Collider table)
+        {
+            if (!table || !table.gameObject.activeInHierarchy) return;
+            Vector3 center = CombatPhysics.At(transform.position, .55f);
+            if (CombatPhysics.Flat(table.ClosestPoint(center) - center).sqrMagnitude <= SlamRadius * SlamRadius)
+                DamageCover(1);
         }
 
         private void CancelAttack()
@@ -417,6 +609,7 @@ namespace OrbCombat
                 }
                 else if (wall || folder.Life <= 0f)
                 {
+                    if (wall && !folder.Returned && obstruction.collider == roundCover) DamageCover(1);
                     Destroy(folder.Visual.gameObject);
                     folders.RemoveAt(i);
                 }
@@ -476,14 +669,16 @@ namespace OrbCombat
             return true;
         }
 
-        private void Hit(int amount)
+        private void Hit(int amount, bool playImpact = true)
         {
+            if (playImpact && impactSound && combatAudio) combatAudio.PlayOneShot(impactSound, .70f);
             if (shield > 0)
             {
                 shieldLost = Mathf.Min(shield, amount);
                 shield -= shieldLost;
                 shieldHitUntil = Time.time + ShieldHitFlashTime;
                 if (shield > 0) return;
+                if (shieldBreakVoice && combatAudio) combatAudio.PlayOneShot(shieldBreakVoice, .78f);
                 stunned = RecoverTime;
                 shieldRing.enabled = false;
                 CancelAttack();
@@ -532,7 +727,7 @@ namespace OrbCombat
             const float northEdge = 7.49f;
             float arenaReach = Mathf.Min((eastEdge - origin.x) / LaserDirection.x,
                 (northEdge - origin.z) / LaserDirection.z);
-            float tableEntry = tableRadius > 0f
+            float tableEntry = roundHealth > 0 && tableRadius > 0f
                 ? CombatPhysics.CircleEntry(origin, tableCenter, LaserDirection, tableRadius, false)
                 : float.PositiveInfinity;
             float reach = Mathf.Min(arenaReach, tableEntry);
@@ -566,7 +761,7 @@ namespace OrbCombat
                 if (along >= 0f && along <= reach &&
                     (offset - LaserDirection * along).sqrMagnitude < overlap * overlap)
                 {
-                    laserHitPlayer = game.playerHealth.TakeLaserDamage(2);
+                    laserHitPlayer = game.playerHealth.TakeLaserDamage(3);
                     if (laserHitPlayer) burnFxUntil = Time.time + BurnFxDuration;
                 }
             }
@@ -714,6 +909,7 @@ namespace OrbCombat
         private void LateUpdate()
         {
             if (!game) return;
+            if (Defeated && rotationRemaining > 0f) TickRotatingDesk(Time.deltaTime);
             if (laser.enabled && game.playerHealth.IsDead) StopLaser();
             DrawFlames(bossFlames, transform.position, 1.18f, laser.enabled ? 1f : 0f);
             float burn = Mathf.Clamp01((burnFxUntil - Time.time) / BurnFxDuration);
@@ -723,6 +919,8 @@ namespace OrbCombat
         private void OnDestroy()
         {
             ClearFolders();
+            if (roundCover) Destroy(roundCover.gameObject);
+            if (rotatingDesk) Destroy(rotatingDesk.gameObject);
             if (tableCollisionMesh) Destroy(tableCollisionMesh);
             foreach (Material material in new[] { shirt, gold, paper, trackingPaper, lines })
                 if (material) Destroy(material);
@@ -772,17 +970,18 @@ namespace OrbCombat
                     : $"SHIELD  {shield} / {MaxShield}";
                 DrawText(guard, shieldLabel, 13f * scale, Color.white);
 
-                string hint = laser.enabled
-                    ? (laserWarningLeft > 0f ? "LASER RISING FROM BELOW · MOVE TO THE RIGHT OF THE TABLE"
+                string hint = laser.enabled && roundHealth <= 0 ? "LETHAL LASER · ROUND COVER LOST" : laser.enabled
+                    ? (laserWarningLeft > 0f ? "LETHAL LASER · GET BEHIND THE ROUND TABLE"
                         : "LASER SWEEP · STAY BEHIND THE TABLE") :
                     attack == Attack.Tracking ? "LOCKED ON · BREAK LINE OF SIGHT" :
-                    shielded ? "Bounce cups off walls or the round table to break the shield" :
+                    shielded ? "Rage shots on one desk end turn it · Save round cover for the laser" :
                     game.orb.RageArmed ? "LEFT CLICK · FIRE TRIPLE SHOT" :
                     game.orb.RagePoints >= game.orb.RageCapacity ? "SPACE · TRIPLE SHOT" :
                     "SHIELD BROKEN  " + stunned.ToString("0.0") + " s";
                 DrawText(new Rect(left, plate.y + 84f * scale, width, 26f * scale), hint, 17f * scale,
                     laser.enabled || attack == Attack.Tracking ? Danger : shielded ? Color.white : Gold);
             }
+            DrawCoverHealth(scale);
             popups.RemoveAll(popup => popup.Expires <= Time.time);
             Camera camera = game.player.aimCamera ? game.player.aimCamera : Camera.main;
             if (camera)
@@ -796,6 +995,24 @@ namespace OrbCombat
                     DrawText(area, popup.Amount.ToString(), (22f + popup.Amount * 2f) * scale, Gold);
                 }
             GUI.color = previous;
+        }
+
+        private void DrawCoverHealth(float scale)
+        {
+            if (!roundCover || roundHealth <= 0) return;
+            Camera camera = game.player.aimCamera ? game.player.aimCamera : Camera.main;
+            if (!camera) return;
+            Bounds bounds = roundCover.bounds;
+            Vector3 anchor = camera.WorldToScreenPoint(bounds.center + Vector3.up * (bounds.extents.y + .22f));
+            if (anchor.z <= 0f || anchor.x < 0f || anchor.x > Screen.width ||
+                anchor.y < 0f || anchor.y > Screen.height) return;
+            float width = 128f * scale;
+            var meter = new Rect(anchor.x - width * .5f, Screen.height - anchor.y, width, 21f * scale);
+            Fill(meter, new Color(.066f, .085f, .103f, .96f));
+            var inner = new Rect(meter.x + 2f, meter.y + 2f,
+                (meter.width - 4f) * roundHealth / RoundTableHealth, meter.height - 4f);
+            Fill(inner, Color.Lerp(Danger, new Color(.21f, .54f, .86f), (float)roundHealth / RoundTableHealth));
+            DrawText(meter, $"COVER  {roundHealth}/{RoundTableHealth}", 12f * scale, Color.white);
         }
 
         private static void Fill(Rect area, Color color)
