@@ -13,6 +13,7 @@ namespace OrbCombat
         public RotatingTable rotatingTable;
 
         public bool Started { get; private set; }
+        private bool victoryAnimationTriggered;
 
         private void Start()
         {
@@ -29,7 +30,11 @@ namespace OrbCombat
         }
 
         public void BeginAction() => Started = true;
-        public void ResetStartState() => Started = false;
+        public void ResetStartState()
+        {
+            Started = false;
+            victoryAnimationTriggered = false;
+        }
 
         private void Update()
         {
@@ -41,6 +46,12 @@ namespace OrbCombat
             }
             if (level.IsComplete)
             {
+                if (!victoryAnimationTriggered && !playerHealth.IsDead)
+                {
+                    victoryAnimationTriggered = true;
+                    player.GetComponent<PlayerAnimation>()?.SetVictory();
+                }
+
                 if (level.lobby) level.lobby.UnlockElevator();
                 orb.StopRageEffects();
                 if (keyboard != null && keyboard.enterKey.wasPressedThisFrame)

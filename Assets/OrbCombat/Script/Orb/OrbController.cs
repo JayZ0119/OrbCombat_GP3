@@ -43,6 +43,12 @@ namespace OrbCombat
         public int RageCapacity => rageRequired;
         public float RageTimeLeft => Mathf.Max(0f, rageArmedUntil - Time.time);
         public bool RageArmed => RageTimeLeft > 0f;
+
+        [Header("Held Orb Visual")]
+        [Min(0f)] public float holdDistance = 0.85f;
+        [Min(0f)] public float holdHeight = 0.9f;
+
+
         public void RegisterRageHit()
         {
             if (!IsBurstProjectile && !IsBurstBusy && !RageArmed)
@@ -210,8 +216,9 @@ namespace OrbCombat
             if (!IsBurstProjectile) UpdateAura();
             UpdateRicochetTrail(IsFlying && (Banked || IsBurstProjectile));
             if (!IsFlying)
-                orbVisual.position = CombatPhysics.At(player.transform.position + player.Aim * 0.48f, 0.7f);
-            if (aimMarker)
+                orbVisual.position = CombatPhysics.At(
+                    player.transform.position + player.Aim * holdDistance,
+                    holdHeight); if (aimMarker)
                 aimMarker.position = CombatPhysics.At(player.transform.position + player.Aim * 0.85f, 0.45f);
             bool showOrb = recovery <= 0f && (IsFlying || !IsBurstBusy);
             // Scene orbs can share the controller's GameObject. Keep its UI callbacks alive.

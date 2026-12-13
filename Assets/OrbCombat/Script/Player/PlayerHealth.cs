@@ -24,6 +24,9 @@ namespace OrbCombat
             CurrentHealth = maxHealth;
             immunity = 0f;
             SyncVisuals();
+
+            GetComponent<PlayerAnimation>()?.ResetAnimation();
+
         }
 
         public bool TryDamage(int amount = 1) => ApplyDamage(amount, false);
@@ -45,5 +48,9 @@ namespace OrbCombat
             if (playerRenderer)
                 playerRenderer.enabled = immunity <= 0f || Mathf.Repeat(immunity, 0.18f) < 0.11f;
         }
+
+
     }
+
+
 }
