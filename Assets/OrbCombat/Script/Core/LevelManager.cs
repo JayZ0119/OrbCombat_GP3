@@ -206,8 +206,19 @@ namespace OrbCombat
                         : "Open Office: Use walls and hazards to clear the room.";
                 help = "WASD move   /   LMB throw   /   RMB recall   /   R restart\n" + objective;
             }
-            GUI.Box(new Rect(12, Screen.height - 60, 430, 50), help);
-            if (game.playerHealth.IsDead || IsComplete)
+            GUIStyle helpStyle = new GUIStyle(GUI.skin.box);
+            helpStyle.fontSize = 18;
+            helpStyle.fontStyle = FontStyle.Bold;
+            helpStyle.alignment = TextAnchor.MiddleLeft;
+            helpStyle.normal.textColor = Color.white;
+            helpStyle.wordWrap = true;
+            helpStyle.padding = new RectOffset(12, 12, 8, 8);
+
+            GUI.Box(
+                new Rect(15, Screen.height - 110, 600, 95),
+                help,
+                helpStyle
+            ); if (game.playerHealth.IsDead || IsComplete)
             {
                 string message = IsComplete
                     ? (ceoBoss ? "CEO defeated" : openOffice ? "Open Office cleared" : lobby ? "Lobby cleared" : HasRotatingTable ? "Meeting Room cleared" : "HR Office cleared")
@@ -215,8 +226,18 @@ namespace OrbCombat
                 string action = IsComplete && !string.IsNullOrEmpty(nextSceneName)
                     ? (ceoBoss ? "Enter - Main Menu" : openOffice ? "Enter - CEO Office" : lobby ? "Enter - Open Office" : HasRotatingTable ? "Enter - Company Lobby" : "Enter - Meeting Room")
                     : "Press R to restart";
-                GUI.Box(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 25, 200, 50),
-                    message + "\n" + action);
+                GUIStyle resultStyle = new GUIStyle(GUI.skin.box);
+                resultStyle.fontSize = 28;
+                resultStyle.fontStyle = FontStyle.Bold;
+                resultStyle.alignment = TextAnchor.MiddleCenter;
+                resultStyle.richText = true;
+
+                GUI.Box(
+                    new Rect(Screen.width / 2f - 240, 40, 480, 110),
+                    $"<color={(IsComplete ? "#FFD76A" : "#FF7777")}>{message}</color>\n" +
+                    $"<size=20>{action}</size>",
+                    resultStyle
+                );
             }
         }
     }
