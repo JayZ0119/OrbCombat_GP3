@@ -26,6 +26,15 @@ namespace OrbCombat
 
         private void Awake()
         {
+            // Keep only the rigged character visible when a legacy office body is still in the scene.
+            Transform legacyBody = transform.Find("Office Character Visual");
+            Animator rig = GetComponentInChildren<Animator>();
+            if (legacyBody && rig && rig.runtimeAnimatorController && rig.transform != transform &&
+                rig.transform != legacyBody && !rig.transform.IsChildOf(legacyBody))
+            {
+                legacyBody.gameObject.SetActive(false);
+            }
+
             spawnPosition = transform.position;
             footstepClip = Resources.Load<AudioClip>("OrbCombatPlayerFootstep");
             if (!footstepClip) return;
