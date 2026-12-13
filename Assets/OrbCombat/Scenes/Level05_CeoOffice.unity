@@ -63186,6 +63186,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1999300021}
   - component: {fileID: 1999300022}
+  - component: {fileID: 1999300031}
   m_Layer: 0
   m_Name: The CEO
   m_TagString: Untagged
@@ -71718,6 +71719,18 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2145957724}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1999300031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999300020}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6350f94ddb6748da94baa403a6711f5f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OrbCombat.CeoCharacterVisual
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
